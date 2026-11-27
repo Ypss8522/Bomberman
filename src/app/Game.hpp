@@ -1,0 +1,32 @@
+#pragma once
+#include <memory>
+#include <utility>
+#include <SFML/Graphics.hpp>
+#include "core/Config.hpp"
+#include "core/ResourceManager.hpp"
+#include "states/State.hpp"
+
+namespace bm {
+
+class Game {
+public:
+    Game();
+    void run();
+    void quit() { window_.close(); }
+
+    const ResourceManager& resources() const { return resources_; }
+
+    // Pide cambiar de estado (se aplica al final del frame, para no destruir el estado que está ejecutándose).
+    template <typename S, typename... Args>
+    void changeState(Args&&... args) {
+        pending_ = std::make_unique<S>(*this, std::forward<Args>(args)...);
+    }
+
+private:
+    sf::RenderWindow window_;
+    ResourceManager resources_;
+    std::unique_ptr<State> current_;
+    std::unique_ptr<State> pending_;
+};
+
+}  // namespace bm

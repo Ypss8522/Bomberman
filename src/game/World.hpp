@@ -1,0 +1,65 @@
+#pragma once
+#include <memory>
+#include <string>
+#include <vector>
+#include <SFML/Graphics/Color.hpp>
+#include "core/EventBus.hpp"
+#include "core/Exceptions.hpp"
+#include "game/Bomb.hpp"
+#include "game/Flame.hpp"
+#include "game/Map.hpp"
+#include "game/Player.hpp"
+#include "game/PowerUp.hpp"
+
+namespace bm {
+
+struct PlayerSpec {
+    int id;
+    std::string name;
+    sf::Color color;
+    Point spawn;
+};
+
+// El "modelo" del juego: mapa + entidades + reglas. No sabe nada de ventanas ni teclado.
+class World {
+public:
+    World(EventBus& bus, const std::vector<PlayerSpec>& specs);
+
+    void update(float dt);
+    void draw(sf::RenderTarget& target) const;
+
+    // Consultas
+    Player* playerById(int id) const;
+    Bomb* bombAt(Point p) const;
+    PowerUp* powerUpAt(Point p) const;
+    bool isFlameAt(Point p) const;
+    bool canWalk(Point p) const;
+    bool canBombEnter(Point p, const Bomb* self) const;
+    int bombsOf(int playerId) const;
+
+    // Acción: lanza InvalidActionException si no se puede poner la bomba.
+    void placeBomb(Player& player);
+
+    bool isRoundOver() const { return aliveCount() <= 1; }
+    int winnerId() const;  // -1 si hubo empate
+    int aliveCount() const;
+
+    const Map& map() const { return map_; }
+    const std::vector<std::unique_ptr<Player>>& players() const { return players_; }
+
+private:
+    void resolveExplosions();
+    void explode(Bomb& bomb, std::vector<Bomb*>& queue);
+    void destroyBlock(Point p);
+    void collectPowerUps();
+    void applyDamage();
+
+    EventBus& bus_;
+    Map map_;
+    std::vector<std::unique_ptr<Player>> players_;
+    std::vector<std::unique_ptr<Bomb>> bombs_;
+    std::vector<std::unique_ptr<Flame>> flames_;
+    std::vector<std::unique_ptr<PowerUp>> powerUps_;
+};
+
+}  // namespace bm

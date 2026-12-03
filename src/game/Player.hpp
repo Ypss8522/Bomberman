@@ -12,20 +12,12 @@ struct PlayerStats {
     float speed{cfg::kBaseSpeed};  // casillas por segundo
 };
 
-// Mejoras y monedas persistentes de cada jugador entre rondas de una misma partida.
+// Monedas persistentes de cada jugador entre rondas de una misma partida.
 struct PlayerLoadout {
     int coins{cfg::kStartCoins};
-    int bonusBombs{0};
-    int bonusRange{0};
-    int bonusSpeed{0};
-    float startShield{0.f};
-    bool clockBomb{false};
-    bool homingBomb{false};
-    bool piercingFlame{false};
-    bool ghostStep{false};
 };
 
-// Un "alumno" de la UNSA controlado por un jugador.
+// Un "alumno" de la UNSA controlado por un jugador o por la IA.
 class Player final : public Entity {
 public:
     Player(int id, std::string name, Point spawn, sf::Color shirt);
@@ -44,7 +36,7 @@ public:
     void kill() { alive_ = false; }
     bool isShielded() const { return shieldTime_ > 0.f; }
 
-    // Monedas y equipamiento de cartas
+    // Monedas y habilidades obtenidas en el tablero
     int coins() const { return coins_; }
     void addCoins(int amount) { coins_ = std::max(0, coins_ + amount); }
     bool spendCoins(int amount) {
@@ -53,7 +45,7 @@ public:
         return true;
     }
 
-    void applyLoadout(const PlayerLoadout& loadout, bool resetStats);
+    void applyLoadout(const PlayerLoadout& loadout);
 
     bool hasClockBomb() const { return clockBomb_; }
     void grantClockBomb() { clockBomb_ = true; }

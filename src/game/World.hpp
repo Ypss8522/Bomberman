@@ -25,10 +25,13 @@ struct PlayerSpec {
 // El "modelo" del juego: mapa + entidades + reglas. No sabe nada de ventanas ni teclado.
 class World {
 public:
-    World(EventBus& bus, const std::vector<PlayerSpec>& specs);
+    World(EventBus& bus, const std::vector<PlayerSpec>& specs, UnlockedBonuses unlocked = {});
 
     void update(float dt);
     void draw(sf::RenderTarget& target) const;
+
+    void setUnlockedBonuses(const UnlockedBonuses& unlocked) { unlocked_ = unlocked; }
+    const UnlockedBonuses& unlockedBonuses() const { return unlocked_; }
 
     // Consultas
     Player* playerById(int id) const;
@@ -52,6 +55,8 @@ public:
 
     const Map& map() const { return map_; }
     const std::vector<std::unique_ptr<Player>>& players() const { return players_; }
+    const std::vector<std::unique_ptr<Bomb>>& bombs() const { return bombs_; }
+    const std::vector<std::unique_ptr<PowerUp>>& powerUps() const { return powerUps_; }
 
 private:
     void resolveExplosions();
@@ -63,6 +68,7 @@ private:
 
     EventBus& bus_;
     Map map_;
+    UnlockedBonuses unlocked_;
     std::vector<std::unique_ptr<Player>> players_;
     std::vector<std::unique_ptr<Bomb>> bombs_;
     std::vector<std::unique_ptr<Flame>> flames_;

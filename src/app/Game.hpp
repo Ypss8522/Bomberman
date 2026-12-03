@@ -15,7 +15,7 @@ public:
     void quit() { window_.close(); }
 
     const ResourceManager& resources() const { return resources_; }
-    sf::Vector2i mousePos() const { return sf::Mouse::getPosition(window_); }
+    sf::Vector2i mousePos() const;
 
     // Pide cambiar de estado (se aplica al final del frame, para no destruir el estado que está ejecutándose).
     template <typename S, typename... Args>
@@ -24,10 +24,14 @@ public:
     }
 
 private:
+    void recreateWindow();
+    void applyView();
+
     sf::RenderWindow window_;
     ResourceManager resources_;
     std::unique_ptr<State> current_;
     std::unique_ptr<State> pending_;
+    bool fullscreen_{true};
 };
 
 }  // namespace bm

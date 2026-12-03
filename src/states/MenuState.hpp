@@ -1,5 +1,4 @@
 #pragma once
-#include <array>
 #include "game/Player.hpp"
 #include "states/State.hpp"
 

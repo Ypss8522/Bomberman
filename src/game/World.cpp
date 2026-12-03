@@ -26,11 +26,13 @@ void removeExpired(Vec& v) {
 
 }  // namespace
 
-World::World(EventBus& bus, const std::vector<PlayerSpec>& specs)
-    : bus_(bus), map_(Map::generate(cfg::kCols, cfg::kRows, spawnPoints(specs), cfg::kBlockDensity)) {
+World::World(EventBus& bus, const std::vector<PlayerSpec>& specs, UnlockedBonuses unlocked)
+    : bus_(bus),
+      map_(Map::generate(cfg::kCols, cfg::kRows, spawnPoints(specs), cfg::kBlockDensity)),
+      unlocked_(unlocked) {
     for (const auto& s : specs) {
         auto p = std::make_unique<Player>(s.id, s.name, s.spawn, s.color);
-        p->applyLoadout(s.loadout, true);
+        p->applyLoadout(s.loadout);
         players_.push_back(std::move(p));
     }
 }
@@ -290,11 +292,12 @@ void World::destroyBlock(Point p) {
     bus_.publish(BlockDestroyed{p});
 
     const int roll = Random::instance().range(1, 100);
-    if (roll <= 30) {
-        powerUps_.push_back(std::make_unique<PowerUp>(p, PowerUpFactory::create(PowerUpFactory::randomType())));
+    if (roll <= 38) {
+        powerUps_.push_back(
+            std::make_unique<PowerUp>(p, PowerUpFactory::create(PowerUpFactory::randomType(unlocked_))));
         bus_.publish(PowerUpSpawned{p});
-    } else if (roll <= 75) {
-        const int value = Random::instance().chance(0.20) ? 2 : 1;
+    } else if (roll <= 80) {
+        const int value = Random::instance().chance(0.25) ? 2 : 1;
         coins_.push_back(std::make_unique<Coin>(p, value));
     }
 }

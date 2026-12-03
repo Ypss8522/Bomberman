@@ -8,7 +8,17 @@ namespace bm {
 
 class Player;
 
-enum class PowerUpIcon { Cross, Arrow, Bomb, Ring, Clock, Radar, Bolt, Ghost };
+// Bonificadores desbloqueados mediante cartas en la tienda: al comprarse, pueden salir al destruir libros.
+struct UnlockedBonuses {
+    bool clockBomb{false};
+    bool homingBomb{false};
+    bool piercingFlame{false};
+    bool ghostStep{false};
+    bool doublePowder{false};
+    bool turboShield{false};
+};
+
+enum class PowerUpIcon { Cross, Arrow, Bomb, Ring, Clock, Radar, Bolt, Ghost, DoubleBomb, TurboShield };
 
 // PATRÓN STRATEGY: cada power-up es una estrategia intercambiable que sabe "aplicarse" a un jugador.
 // Para añadir uno nuevo basta una subclase + registrarla en PowerUpFactory.
@@ -30,14 +40,16 @@ enum class PowerUpType {
     ClockBomb,
     HomingBomb,
     PiercingFlame,
-    GhostStep
+    GhostStep,
+    DoublePowder,
+    TurboShield
 };
 
 // PATRÓN FACTORY: centraliza la creación de efectos (el resto del código no conoce las clases concretas).
 class PowerUpFactory {
 public:
     static std::unique_ptr<PowerUpEffect> create(PowerUpType type);  // lanza GameException si el tipo no existe
-    static PowerUpType randomType();                                 // con pesos de probabilidad
+    static PowerUpType randomType(const UnlockedBonuses& unlocked);  // solo sortea cartas desbloqueadas + clásicos
 };
 
 // Objeto recogible en el tablero: contiene (composición) una estrategia.

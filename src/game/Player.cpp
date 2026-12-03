@@ -10,19 +10,8 @@ namespace bm {
 Player::Player(int id, std::string name, Point spawn, sf::Color shirt)
     : Entity(spawn), id_(id), name_(std::move(name)), shirt_(shirt) {}
 
-void Player::applyLoadout(const PlayerLoadout& loadout, bool resetStats) {
+void Player::applyLoadout(const PlayerLoadout& loadout) {
     coins_ = loadout.coins;
-    if (resetStats) {
-        stats_.maxBombs = std::min(1 + loadout.bonusBombs, cfg::kMaxBombs);
-        stats_.range = std::min(cfg::kBaseRange + loadout.bonusRange, cfg::kMaxRange);
-        stats_.speed = std::min(cfg::kBaseSpeed + static_cast<float>(loadout.bonusSpeed) * cfg::kSpeedStep,
-                                cfg::kMaxSpeed);
-    }
-    if (loadout.startShield > 0.f) grantShield(loadout.startShield);
-    if (loadout.clockBomb) clockBomb_ = true;
-    if (loadout.homingBomb) homingBomb_ = true;
-    if (loadout.piercingFlame) piercingFlame_ = true;
-    if (loadout.ghostStep) ghostStep_ = true;
 }
 
 void Player::update(float dt, World& world) {

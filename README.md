@@ -4,22 +4,24 @@ Juego estilo Bomberman para **2 jugadores** en **C++17 + SFML 2.6**.
 Los personajes son alumnos, el tablero usa los colores de la UNSA (guinda y dorado) y las bombas **se empujan**.
 
 ## Controles
-| | Alumno 1 | Alumno 2 |
+| | Alumno 1 | Alumno 2 (o IA UNSA) |
 |---|---|---|
-| Mover | W A S D | Flechas |
+| Mover | W A S D | Flechas (o IA automática en 1P) |
 | Poner bomba | ESPACIO | ENTER |
 | Detonar Bomba Reloj | E / Shift Izq | Shift Der / M |
 
-`T` abre la tienda en partida · `P` pausa · `ESC` vuelve al menú · gana el **mejor de 5** (3 rondas).
+`F11` alterna pantalla completa / ventana · `T` abre la tienda en partida · `P` pausa · `ESC` vuelve al menú · gana el **mejor de 5** (3 rondas).
+
+**Modo vs IA (`BotController`):** puedes jugar solo contra la IA UNSA (que caza al Jugador 1, abre camino con bombas y esquiva explosiones) o en modo local para 2 jugadores.
 
 **Empujar bombas:** camina hacia una bomba y saldrá deslizándose hasta chocar con un muro, bloque, otra bomba o un jugador.
 
-**Monedas y Tienda de Cartas:** al romper bloques (libros) caen monedas (`+1` o `+2`) y mejoras; además recibes monedas al final de cada ronda (`+3` ganador, `+2` rival) para comprar cartas entre rondas o pulsando `T`:
+**Monedas y Tienda de Cartas:** la partida comienza directo en el tablero (sin escoger cartas al inicio). Al romper bloques (libros) caen monedas (`+1` o `+2`) y bonificadores; al comprar cartas en la tienda (`T` o entre rondas), **desbloqueas** esos bonificadores especiales para que aparezcan al destruir libros:
 - **Bomba Reloj:** mecha de 6 s y detonación remota (`E` / `Shift Der`).
 - **Bomba Sabueso:** persigue sola al enemigo vivo más cercano por el mapa.
 - **Fuego Perforante:** llamas de plasma azul que atraviesan varios libros sin detenerse.
 - **Capa Fantasma:** permite caminar a través de bloques destructibles.
-- **Doble Pólvora** (`+1` bomba y `+1` alcance) y **Botas + Escudo UNSA** (`+velocidad` y 5 s de escudo).
+- **Doble Pólvora** (`+1` bomba y `+1` alcance) y **Botas + Escudo UNSA** (`+velocidad` y 6 s de escudo).
 
 ## Cómo compilar y ejecutar en VS Code
 1. Instala en VS Code las extensiones **C/C++** y **CMake Tools**.

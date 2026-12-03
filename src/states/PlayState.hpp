@@ -3,9 +3,11 @@
 #include <memory>
 #include <string>
 #include "core/EventBus.hpp"
+#include "game/BotController.hpp"
 #include "game/InputHandler.hpp"
 #include "game/Observers.hpp"
 #include "game/Player.hpp"
+#include "game/PowerUp.hpp"
 #include "game/ShopCard.hpp"
 #include "game/World.hpp"
 #include "states/State.hpp"
@@ -14,14 +16,14 @@ namespace bm {
 
 class PlayState final : public State {
 public:
-    explicit PlayState(Game& game);
+    explicit PlayState(Game& game, bool vsAI = true);
     void handleEvent(const sf::Event& event) override;
     void update(float dt) override;
     void draw(sf::RenderTarget& target) override;
 
 private:
     void startRound();
-    void syncLoadoutsFromWorld();
+    void syncCoinsFromWorld();
     void awardRoundCoins(int winnerId);
     void drawHud(sf::RenderTarget& target) const;
     void drawPlayerPanel(sf::RenderTarget& target, int playerId, float x, ui::Align align) const;
@@ -32,11 +34,14 @@ private:
     Scoreboard scoreboard_;
     MessageFeed feed_;
     std::array<PlayerLoadout, 2> loadouts_{};
+    UnlockedBonuses unlocked_{};
     std::unique_ptr<World> world_;
     CardShopOverlay shop_;
     InputHandler input1_;
     InputHandler input2_;
+    BotController bot_;
 
+    bool vsAI_;
     float hudAnim_{0.f};
     float endTimer_{-1.f};  // < 0: ronda en curso; >= 0: cuenta regresiva para la siguiente ronda
     int roundWinner_{-1};

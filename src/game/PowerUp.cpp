@@ -1,5 +1,6 @@
 #include "game/PowerUp.hpp"
 #include <cmath>
+#include <vector>
 #include <SFML/Graphics.hpp>
 #include "core/Exceptions.hpp"
 #include "core/Random.hpp"
@@ -77,6 +78,30 @@ public:
     bool isRare() const override { return true; }
 };
 
+class DoublePowderEffect final : public PowerUpEffect {
+public:
+    void apply(Player& p) const override {
+        p.increaseBombs();
+        p.increaseRange();
+    }
+    std::string name() const override { return "Doble Polvora"; }
+    sf::Color color() const override { return sf::Color(168, 105, 240); }
+    PowerUpIcon icon() const override { return PowerUpIcon::DoubleBomb; }
+    bool isRare() const override { return true; }
+};
+
+class TurboShieldEffect final : public PowerUpEffect {
+public:
+    void apply(Player& p) const override {
+        p.increaseSpeed();
+        p.grantShield(cfg::kShieldTime);
+    }
+    std::string name() const override { return "Botas + Escudo"; }
+    sf::Color color() const override { return sf::Color(232, 183, 55); }
+    PowerUpIcon icon() const override { return PowerUpIcon::TurboShield; }
+    bool isRare() const override { return true; }
+};
+
 }  // namespace
 
 std::unique_ptr<PowerUpEffect> PowerUpFactory::create(PowerUpType type) {
@@ -89,20 +114,32 @@ std::unique_ptr<PowerUpEffect> PowerUpFactory::create(PowerUpType type) {
         case PowerUpType::HomingBomb:    return std::make_unique<HomingBombEffect>();
         case PowerUpType::PiercingFlame: return std::make_unique<PiercingFlameEffect>();
         case PowerUpType::GhostStep:     return std::make_unique<GhostStepEffect>();
+        case PowerUpType::DoublePowder:  return std::make_unique<DoublePowderEffect>();
+        case PowerUpType::TurboShield:   return std::make_unique<TurboShieldEffect>();
     }
     throw GameException("Tipo de power-up desconocido");
 }
 
-PowerUpType PowerUpFactory::randomType() {
+PowerUpType PowerUpFactory::randomType(const UnlockedBonuses& unlocked) {
+    std::vector<PowerUpType> bonusPool;
+    if (unlocked.clockBomb) bonusPool.push_back(PowerUpType::ClockBomb);
+    if (unlocked.homingBomb) bonusPool.push_back(PowerUpType::HomingBomb);
+    if (unlocked.piercingFlame) bonusPool.push_back(PowerUpType::PiercingFlame);
+    if (unlocked.ghostStep) bonusPool.push_back(PowerUpType::GhostStep);
+    if (unlocked.doublePowder) bonusPool.push_back(PowerUpType::DoublePowder);
+    if (unlocked.turboShield) bonusPool.push_back(PowerUpType::TurboShield);
+
+    // Si hay bonificadores de cartas desbloqueados, 55% de probabilidad de que caiga uno de ellos.
+    if (!bonusPool.empty() && Random::instance().chance(0.55)) {
+        const int idx = Random::instance().range(0, static_cast<int>(bonusPool.size()) - 1);
+        return bonusPool[static_cast<std::size_t>(idx)];
+    }
+
     const int roll = Random::instance().range(1, 100);
-    if (roll <= 22) return PowerUpType::Range;
-    if (roll <= 44) return PowerUpType::Speed;
-    if (roll <= 64) return PowerUpType::ExtraBomb;
-    if (roll <= 74) return PowerUpType::Shield;
-    if (roll <= 81) return PowerUpType::ClockBomb;
-    if (roll <= 87) return PowerUpType::HomingBomb;
-    if (roll <= 94) return PowerUpType::PiercingFlame;
-    return PowerUpType::GhostStep;
+    if (roll <= 30) return PowerUpType::Range;
+    if (roll <= 58) return PowerUpType::Speed;
+    if (roll <= 86) return PowerUpType::ExtraBomb;
+    return PowerUpType::Shield;
 }
 
 void PowerUp::draw(sf::RenderTarget& target) const {
@@ -257,6 +294,46 @@ void PowerUp::draw(sf::RenderTarget& target) const {
             target.draw(eye);
             eye.setPosition(c.x + 3.f * k, c.y - 2.5f * k);
             target.draw(eye);
+            break;
+        }
+        case PowerUpIcon::DoubleBomb: {
+            for (float dx : {-4.5f * k, 4.5f * k}) {
+                sf::CircleShape b(5.f * k);
+                b.setOrigin(5.f * k, 5.f * k);
+                b.setPosition(c.x + dx, c.y + 2.f * k);
+                b.setFillColor(sf::Color(25, 20, 35));
+                b.setOutlineThickness(1.5f * k);
+                b.setOutlineColor(ink);
+                target.draw(b);
+            }
+            sf::RectangleShape plus({8.f * k, 2.f * k});
+            plus.setOrigin(4.f * k, 1.f * k);
+            plus.setPosition(c.x, c.y - 7.f * k);
+            plus.setFillColor(cfg::kDorado);
+            target.draw(plus);
+            sf::RectangleShape plusV({2.f * k, 8.f * k});
+            plusV.setOrigin(1.f * k, 4.f * k);
+            plusV.setPosition(c.x, c.y - 7.f * k);
+            plusV.setFillColor(cfg::kDorado);
+            target.draw(plusV);
+            break;
+        }
+        case PowerUpIcon::TurboShield: {
+            sf::CircleShape ring(9.f * k);
+            ring.setOrigin(9.f * k, 9.f * k);
+            ring.setPosition(c);
+            ring.setFillColor(sf::Color::Transparent);
+            ring.setOutlineThickness(2.2f * k);
+            ring.setOutlineColor(ink);
+            target.draw(ring);
+
+            sf::ConvexShape arrow(3);
+            arrow.setPoint(0, {-4.f * k, -5.f * k});
+            arrow.setPoint(1, {6.f * k, 0.f});
+            arrow.setPoint(2, {-4.f * k, 5.f * k});
+            arrow.setPosition(c);
+            arrow.setFillColor(ink);
+            target.draw(arrow);
             break;
         }
     }

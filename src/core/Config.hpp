@@ -30,7 +30,7 @@ inline constexpr int kWinsNeeded = 3;           // mejor de 5
 inline constexpr float kRoundEndDelay = 2.5f;
 
 // ---- Economía y tienda ----
-inline constexpr int kStartCoins = 5;
+inline constexpr int kStartCoins = 0;
 inline constexpr int kWinRoundCoins = 3;
 inline constexpr int kLoseRoundCoins = 2;
 inline constexpr int kRerollCost = 1;

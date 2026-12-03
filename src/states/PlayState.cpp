@@ -9,44 +9,42 @@
 
 namespace bm {
 
-PlayState::PlayState(Game& game)
+PlayState::PlayState(Game& game, bool vsAI)
     : State(game),
       scoreboard_(bus_),
       feed_(bus_),
       input1_(InputHandler::wasd()),
-      input2_(InputHandler::arrows()) {
+      input2_(InputHandler::arrows()),
+      vsAI_(vsAI) {
+    // La Ronda 1 arranca directo en el tablero (sin escoger cartas al inicio de la partida).
     startRound();
-    shop_.open(true, false, "Ronda 1 — Compra tus primeras cartas especiales con 5 monedas");
 }
 
 void PlayState::startRound() {
     ++round_;
     endTimer_ = -1.f;
     roundWinner_ = -1;
+    bot_.reset();
 
+    const std::string p2Name = vsAI_ ? "IA UNSA" : "Alumno 2";
     const std::vector<PlayerSpec> specs = {
         {0, "Alumno 1", cfg::kAlumno1, Point{1, 1}, loadouts_[0]},
-        {1, "Alumno 2", cfg::kAlumno2, Point{cfg::kCols - 2, cfg::kRows - 2}, loadouts_[1]},
+        {1, p2Name, cfg::kAlumno2, Point{cfg::kCols - 2, cfg::kRows - 2}, loadouts_[1]},
     };
-    world_ = std::make_unique<World>(bus_, specs);
+    world_ = std::make_unique<World>(bus_, specs, unlocked_);
 }
 
-void PlayState::syncLoadoutsFromWorld() {
+void PlayState::syncCoinsFromWorld() {
     if (!world_) return;
     for (int id = 0; id < 2; ++id) {
         if (const Player* p = world_->playerById(id)) {
-            PlayerLoadout& l = loadouts_[static_cast<std::size_t>(id)];
-            l.coins = p->coins();
-            if (p->hasClockBomb()) l.clockBomb = true;
-            if (p->hasHomingBomb()) l.homingBomb = true;
-            if (p->hasPiercingFlame()) l.piercingFlame = true;
-            if (p->hasGhostStep()) l.ghostStep = true;
+            loadouts_[static_cast<std::size_t>(id)].coins = p->coins();
         }
     }
 }
 
 void PlayState::awardRoundCoins(int winnerId) {
-    syncLoadoutsFromWorld();
+    syncCoinsFromWorld();
     if (winnerId >= 0 && winnerId < 2) {
         loadouts_[static_cast<std::size_t>(winnerId)].coins += cfg::kWinRoundCoins;
         loadouts_[static_cast<std::size_t>(1 - winnerId)].coins += cfg::kLoseRoundCoins;
@@ -66,16 +64,7 @@ void PlayState::handleEvent(const sf::Event& e) {
             }
             return;
         }
-        std::array<Player*, 2> live{world_->playerById(0), world_->playerById(1)};
-        shop_.handleEvent(e, loadouts_, live, bus_);
-        if (!shop_.isOpen() && !shop_.isMidRound()) {
-            // Al iniciar ronda desde la tienda pre-ronda, aplicamos cualquier compra hecha en loadouts_
-            for (int id = 0; id < 2; ++id) {
-                if (Player* p = world_->playerById(id)) {
-                    p->applyLoadout(loadouts_[static_cast<std::size_t>(id)], true);
-                }
-            }
-        }
+        shop_.handleEvent(e, loadouts_, unlocked_, world_.get(), bus_);
         return;
     }
 
@@ -90,14 +79,16 @@ void PlayState::handleEvent(const sf::Event& e) {
         return;
     }
     if (e.key.code == sf::Keyboard::T && endTimer_ < 0.f) {
-        syncLoadoutsFromWorld();
-        shop_.open(false, true, "Tienda en partida (Pausa) — Pulsa T o ESC para volver");
+        syncCoinsFromWorld();
+        shop_.open(true, vsAI_, unlocked_, "Tienda de Cartas (Pausa) — Desbloquea bonificadores en libros");
         return;
     }
     if (paused_) return;
 
     if (Player* p = world_->playerById(0)) input1_.onKeyPressed(e.key.code, *p, *world_);
-    if (Player* p = world_->playerById(1)) input2_.onKeyPressed(e.key.code, *p, *world_);
+    if (!vsAI_) {
+        if (Player* p = world_->playerById(1)) input2_.onKeyPressed(e.key.code, *p, *world_);
+    }
 }
 
 void PlayState::update(float dt) {
@@ -110,7 +101,10 @@ void PlayState::update(float dt) {
     if (paused_) return;
 
     if (Player* p = world_->playerById(0)) input1_.applyHeld(*p, *world_);
-    if (Player* p = world_->playerById(1)) input2_.applyHeld(*p, *world_);
+    if (Player* p2 = world_->playerById(1)) {
+        if (vsAI_) bot_.update(dt, *p2, *world_);
+        else input2_.applyHeld(*p2, *world_);
+    }
 
     world_->update(dt);
     feed_.update(dt);
@@ -129,7 +123,7 @@ void PlayState::update(float dt) {
     if (endTimer_ <= 0.f) {
         for (int id = 0; id < 2; ++id) {
             if (scoreboard_.wins(id) >= cfg::kWinsNeeded) {
-                game_.changeState<MatchOverState>(id);
+                game_.changeState<MatchOverState>(id, vsAI_);
                 return;
             }
         }
@@ -137,7 +131,7 @@ void PlayState::update(float dt) {
         const std::string sub = "Ronda " + std::to_string(round_) + " — Ganador anterior +" +
                                 std::to_string(cfg::kWinRoundCoins) + " mon., rival +" +
                                 std::to_string(cfg::kLoseRoundCoins) + " mon.";
-        shop_.open(false, false, sub);
+        shop_.open(false, vsAI_, unlocked_, sub);
     }
 }
 
@@ -147,15 +141,17 @@ void PlayState::draw(sf::RenderTarget& t) {
     drawHud(t);
 
     if (shop_.isOpen()) {
-        shop_.draw(t, game_.resources().font(), loadouts_, game_.mousePos());
+        shop_.draw(t, game_.resources().font(), loadouts_, unlocked_, game_.mousePos());
         return;
     }
 
     if (paused_) {
-        drawBanner(t, "PAUSA", "P = continuar     T = tienda     ESC = menu");
+        drawBanner(t, "PAUSA", "P = continuar   |   T = tienda   |   F11 = pantalla   |   ESC = menu");
     } else if (endTimer_ >= 0.f) {
-        drawBanner(t, roundWinner_ >= 0 ? "Ronda para Alumno " + std::to_string(roundWinner_ + 1) : "Empate",
-                   "Abriendo tienda para la siguiente ronda...");
+        std::string title = "Empate";
+        if (roundWinner_ == 0) title = "Ronda para Alumno 1";
+        else if (roundWinner_ == 1) title = vsAI_ ? "Ronda para la IA UNSA" : "Ronda para Alumno 2";
+        drawBanner(t, title, "Abriendo tienda de desbloqueos...");
     }
 }
 
@@ -212,7 +208,7 @@ void PlayState::drawPlayerPanel(sf::RenderTarget& t, int id, float x, ui::Align 
 
     // Etiquetas de poderes especiales activos
     std::string perks;
-    if (p->hasClockBomb()) perks += (id == 0 ? "[Reloj:E] " : "[Reloj:Shift/M] ");
+    if (p->hasClockBomb()) perks += (id == 0 ? "[Reloj:E] " : "[Reloj] ");
     if (p->hasHomingBomb()) perks += "[Sabueso] ";
     if (p->hasPiercingFlame()) perks += "[Perforante] ";
     if (p->hasGhostStep()) perks += "[Fantasma] ";

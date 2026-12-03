@@ -26,7 +26,9 @@ public:
     void detonateNow() { fuse_ = 0.f; }  // para reacciones en cadena y Bomba Reloj
 
     bool isFuseOver() const { return fuse_ <= 0.f; }
+    float fuseRemaining() const { return fuse_; }
     bool isSliding() const { return slide_ != Direction::None; }
+    Direction slideDirection() const { return slide_; }
     bool isClockBomb() const { return opts_.clock; }
     bool isHoming() const { return opts_.homing; }
     bool isPiercing() const { return opts_.piercing; }

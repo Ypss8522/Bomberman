@@ -17,11 +17,11 @@ MatchOverState::MatchOverState(Game& game, int winnerId, bool vsAI)
                 winnerId == 0 ? cfg::kAlumno1 : cfg::kAlumno2) {}
 
 sf::FloatRect MatchOverState::rematchRect() {
-    return {static_cast<float>(cfg::kWindowW) / 2.f - 250.f, 540.f, 230.f, 48.f};
+    return {static_cast<float>(cfg::kWindowW) * 0.5f - 260.f, 650.f, 240.f, 50.f};
 }
 
 sf::FloatRect MatchOverState::menuRect() {
-    return {static_cast<float>(cfg::kWindowW) / 2.f + 20.f, 540.f, 230.f, 48.f};
+    return {static_cast<float>(cfg::kWindowW) * 0.5f + 20.f, 650.f, 240.f, 50.f};
 }
 
 void MatchOverState::handleEvent(const sf::Event& e) {
@@ -53,26 +53,26 @@ void MatchOverState::handleEvent(const sf::Event& e) {
 void MatchOverState::draw(sf::RenderTarget& t) {
     const sf::Font* font = game_.resources().font();
     const float w = static_cast<float>(cfg::kWindowW);
-    const float cx = w / 2.f;
+    const float cx = w * 0.5f;
     const sf::Vector2i mpRaw = game_.mousePos();
     const sf::Vector2f mp(static_cast<float>(mpRaw.x), static_cast<float>(mpRaw.y));
 
-    for (int i = 0; i < 20; ++i) {
-        const float angle = static_cast<float>(i) * 0.314f + time_ * 0.8f;
-        const float dist = 120.f + 35.f * std::sin(time_ * 2.5f + static_cast<float>(i));
-        sf::CircleShape spark(3.5f);
-        spark.setOrigin(3.5f, 3.5f);
-        spark.setPosition(cx + std::cos(angle) * dist, 370.f + std::sin(angle) * dist * 0.55f);
+    for (int i = 0; i < 24; ++i) {
+        const float angle = static_cast<float>(i) * 0.2618f + time_ * 0.8f;
+        const float dist = 145.f + 40.f * std::sin(time_ * 2.5f + static_cast<float>(i));
+        sf::CircleShape spark(4.f);
+        spark.setOrigin(4.f, 4.f);
+        spark.setPosition(cx + std::cos(angle) * dist, 455.f + std::sin(angle) * dist * 0.55f);
         spark.setFillColor(i % 2 == 0 ? cfg::kDorado : sf::Color(255, 240, 175));
         t.draw(spark);
     }
 
-    ui::drawLogo(t, game_.resources(), {cx, 108.f}, 116.f);
-    ui::drawText(t, font, "CAMPEON DE LA PARTIDA", 42, {cx, 186.f}, cfg::kDorado, ui::Align::Center, true);
+    ui::drawLogo(t, game_.resources(), {cx, 128.f}, 130.f);
+    ui::drawText(t, font, "CAMPEON DE LA PARTIDA", 46, {cx, 214.f}, cfg::kDorado, ui::Align::Center, true);
     const std::string champName = (winnerId_ == 1 && vsAI_) ? "IA UNSA" : ("Alumno " + std::to_string(winnerId_ + 1));
-    ui::drawText(t, font, champName, 30, {cx, 246.f}, cfg::kBlanco, ui::Align::Center, true);
+    ui::drawText(t, font, champName, 34, {cx, 280.f}, cfg::kBlanco, ui::Align::Center, true);
 
-    champion_.drawAt(t, {cx, 376.f + std::sin(time_ * 5.f) * 6.f}, 3.1f);
+    champion_.drawAt(t, {cx, 455.f + std::sin(time_ * 5.f) * 6.f}, 3.5f);
 
     const sf::FloatRect r1 = rematchRect();
     const sf::FloatRect r2 = menuRect();

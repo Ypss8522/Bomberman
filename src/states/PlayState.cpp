@@ -1,4 +1,5 @@
 #include "states/PlayState.hpp"
+#include <algorithm>
 #include <cmath>
 #include <vector>
 #include "app/Game.hpp"
@@ -16,12 +17,14 @@ PlayState::PlayState(Game& game, bool vsAI)
       input1_(InputHandler::wasd()),
       input2_(InputHandler::arrows()),
       vsAI_(vsAI) {
-    // La Ronda 1 arranca directo en el tablero (sin escoger cartas al inicio de la partida).
+    // La Ronda 1 arranca directo en el tablero tras el conteo 3, 2, 1.
     startRound();
 }
 
 void PlayState::startRound() {
     ++round_;
+    countdownTimer_ = 3.0f;
+    goBannerTimer_ = 0.f;
     endTimer_ = -1.f;
     roundWinner_ = -1;
     bot_.reset();
@@ -74,6 +77,8 @@ void PlayState::handleEvent(const sf::Event& e) {
         game_.changeState<MenuState>();
         return;
     }
+    if (countdownTimer_ > 0.f) return;
+
     if (e.key.code == sf::Keyboard::P) {
         paused_ = !paused_;
         return;
@@ -99,6 +104,17 @@ void PlayState::update(float dt) {
         return;
     }
     if (paused_) return;
+
+    if (countdownTimer_ > 0.f) {
+        countdownTimer_ -= dt;
+        if (countdownTimer_ <= 0.f) {
+            countdownTimer_ = 0.f;
+            goBannerTimer_ = 0.65f;
+        }
+        return;
+    }
+
+    if (goBannerTimer_ > 0.f) goBannerTimer_ = std::max(0.f, goBannerTimer_ - dt);
 
     if (Player* p = world_->playerById(0)) input1_.applyHeld(*p, *world_);
     if (Player* p2 = world_->playerById(1)) {
@@ -147,6 +163,17 @@ void PlayState::draw(sf::RenderTarget& t) {
 
     if (paused_) {
         drawBanner(t, "PAUSA", "P = continuar   |   T = tienda   |   F11 = pantalla   |   ESC = menu");
+    } else if (countdownTimer_ > 0.f) {
+        drawCountdown(t);
+    } else if (goBannerTimer_ > 0.f) {
+        const float alphaF = std::clamp(goBannerTimer_ / 0.65f, 0.f, 1.f);
+        const auto a = static_cast<sf::Uint8>(255.f * alphaF);
+        const float w = static_cast<float>(cfg::kWindowW);
+        const float cy = static_cast<float>(cfg::kHudHeight) + static_cast<float>(cfg::kRows * cfg::kTile) / 2.f;
+        ui::drawText(t, game_.resources().font(), "¡YA!", 74, {w / 2.f + 3.f, cy - 45.f + 3.f},
+                     sf::Color(0, 0, 0, a), ui::Align::Center, true);
+        ui::drawText(t, game_.resources().font(), "¡YA!", 74, {w / 2.f, cy - 45.f},
+                     sf::Color(cfg::kDorado.r, cfg::kDorado.g, cfg::kDorado.b, a), ui::Align::Center, true);
     } else if (endTimer_ >= 0.f) {
         std::string title = "Empate";
         if (roundWinner_ == 0) title = "Ronda para Alumno 1";
@@ -165,13 +192,13 @@ void PlayState::drawHud(sf::RenderTarget& t) const {
     line.setFillColor(cfg::kDorado);
     t.draw(line);
 
-    drawPlayerPanel(t, 0, 14.f, ui::Align::Left);
-    drawPlayerPanel(t, 1, static_cast<float>(cfg::kWindowW) - 14.f, ui::Align::Right);
+    drawPlayerPanel(t, 0, 16.f, ui::Align::Left);
+    drawPlayerPanel(t, 1, static_cast<float>(cfg::kWindowW) - 16.f, ui::Align::Right);
 
     const float cx = static_cast<float>(cfg::kWindowW) / 2.f;
-    ui::drawLogo(t, game_.resources(), {cx, 28.f}, 46.f);
-    ui::drawText(t, game_.resources().font(), "Ronda " + std::to_string(round_) + "  |  [T] Tienda", 12,
-                 {cx, 55.f}, cfg::kBlanco, ui::Align::Center, true);
+    ui::drawLogo(t, game_.resources(), {cx, 28.f}, 48.f);
+    ui::drawText(t, game_.resources().font(), "Ronda " + std::to_string(round_) + "  |  [T] Tienda  |  [F11]", 13,
+                 {cx, 57.f}, cfg::kBlanco, ui::Align::Center, true);
 }
 
 void PlayState::drawPlayerPanel(sf::RenderTarget& t, int id, float x, ui::Align align) const {
@@ -181,42 +208,70 @@ void PlayState::drawPlayerPanel(sf::RenderTarget& t, int id, float x, ui::Align 
 
     const sf::Color color = id == 0 ? cfg::kAlumno1 : cfg::kAlumno2;
     const std::string name = p->isAlive() ? p->name() : p->name() + " (fuera)";
-    ui::drawText(t, font, name, 17, {x, 5.f}, p->isAlive() ? color : sf::Color(150, 140, 140), align, true);
+    ui::drawText(t, font, name, 18, {x, 5.f}, p->isAlive() ? color : sf::Color(150, 140, 140), align, true);
 
-    // Monedas al lado del nombre
-    const float coinX = (align == ui::Align::Left) ? (x + 122.f) : (x - 148.f);
-    ui::drawCoinIcon(t, font, {coinX, 15.f}, 8.5f, hudAnim_, 1);
-    ui::drawText(t, font, std::to_string(p->coins()), 15, {coinX + 14.f, 5.f}, cfg::kDorado, ui::Align::Left, true);
+    const float coinX = (align == ui::Align::Left) ? (x + 132.f) : (x - 158.f);
+    ui::drawCoinIcon(t, font, {coinX, 16.f}, 9.f, hudAnim_, 1);
+    ui::drawText(t, font, std::to_string(p->coins()), 16, {coinX + 14.f, 5.f}, cfg::kDorado, ui::Align::Left, true);
 
     const auto& s = p->stats();
     const int speedLevel = static_cast<int>(std::lround((s.speed - cfg::kBaseSpeed) / cfg::kSpeedStep));
     const std::string stats = "Bombas " + std::to_string(s.maxBombs) + "   Alcance " + std::to_string(s.range) +
                               "   Vel +" + std::to_string(speedLevel);
-    ui::drawText(t, font, stats, 12, {x, 29.f}, cfg::kBlanco, align);
+    ui::drawText(t, font, stats, 13, {x, 30.f}, cfg::kBlanco, align);
 
-    // Rondas ganadas: círculos dorados
-    const float r = 5.5f;
+    const float r = 6.f;
     for (int i = 0; i < cfg::kWinsNeeded; ++i) {
         sf::CircleShape pip(r);
         pip.setOutlineThickness(2.f);
         pip.setOutlineColor(cfg::kDorado);
         pip.setFillColor(i < scoreboard_.wins(id) ? cfg::kDorado : sf::Color::Transparent);
-        const float off = static_cast<float>(i) * (2.f * r + 6.f);
-        pip.setPosition(align == ui::Align::Left ? x + off : x - 2.f * r - off, 54.f);
+        const float off = static_cast<float>(i) * (2.f * r + 7.f);
+        pip.setPosition(align == ui::Align::Left ? x + off : x - 2.f * r - off, 56.f);
         t.draw(pip);
     }
 
-    // Etiquetas de poderes especiales activos
     std::string perks;
     if (p->hasClockBomb()) perks += (id == 0 ? "[Reloj:E] " : "[Reloj] ");
     if (p->hasHomingBomb()) perks += "[Sabueso] ";
     if (p->hasPiercingFlame()) perks += "[Perforante] ";
     if (p->hasGhostStep()) perks += "[Fantasma] ";
     if (!perks.empty()) {
-        const float pipsWidth = static_cast<float>(cfg::kWinsNeeded) * (2.f * r + 6.f) + 8.f;
+        const float pipsWidth = static_cast<float>(cfg::kWinsNeeded) * (2.f * r + 7.f) + 10.f;
         const float perkX = (align == ui::Align::Left) ? (x + pipsWidth) : (x - pipsWidth);
-        ui::drawText(t, font, perks, 11, {perkX, 52.f}, sf::Color(150, 235, 255), align, true);
+        ui::drawText(t, font, perks, 12, {perkX, 54.f}, sf::Color(150, 235, 255), align, true);
     }
+}
+
+void PlayState::drawCountdown(sf::RenderTarget& t) const {
+    const float w = static_cast<float>(cfg::kWindowW);
+    const float boardH = static_cast<float>(cfg::kRows * cfg::kTile);
+    const float cx = w / 2.f;
+    const float cy = static_cast<float>(cfg::kHudHeight) + boardH / 2.f;
+
+    sf::RectangleShape shade({w, boardH});
+    shade.setPosition(0.f, static_cast<float>(cfg::kHudHeight));
+    shade.setFillColor(sf::Color(10, 6, 12, 135));
+    t.draw(shade);
+
+    const int count = std::max(1, static_cast<int>(std::ceil(countdownTimer_)));
+    const float frac = countdownTimer_ - std::floor(countdownTimer_);
+    const float pulse = 1.f + 0.14f * std::sin(frac * 3.14159f);
+    const float radius = 74.f * pulse;
+
+    sf::CircleShape ring(radius);
+    ring.setOrigin(radius, radius);
+    ring.setPosition(cx, cy);
+    ring.setFillColor(sf::Color(84, 12, 28, 230));
+    ring.setOutlineThickness(4.f);
+    ring.setOutlineColor(cfg::kDorado);
+    t.draw(ring);
+
+    const sf::Font* font = game_.resources().font();
+    ui::drawText(t, font, "RONDA " + std::to_string(round_), 24, {cx, cy - 122.f}, cfg::kBlanco, ui::Align::Center,
+                 true);
+    ui::drawText(t, font, std::to_string(count), 74, {cx, cy - 48.f}, cfg::kDorado, ui::Align::Center, true);
+    ui::drawText(t, font, "Preparate...", 20, {cx, cy + 96.f}, cfg::kBlanco, ui::Align::Center, true);
 }
 
 void PlayState::drawBanner(sf::RenderTarget& t, const std::string& title, const std::string& subtitle) const {
@@ -228,7 +283,7 @@ void PlayState::drawBanner(sf::RenderTarget& t, const std::string& title, const 
 
     const sf::Font* font = game_.resources().font();
     const float cy = static_cast<float>(cfg::kHudHeight) + static_cast<float>(cfg::kRows * cfg::kTile) / 2.f;
-    ui::drawText(t, font, title, 44, {w / 2.f, cy - 50.f}, cfg::kDorado, ui::Align::Center, true);
+    ui::drawText(t, font, title, 46, {w / 2.f, cy - 52.f}, cfg::kDorado, ui::Align::Center, true);
     ui::drawText(t, font, subtitle, 20, {w / 2.f, cy + 14.f}, cfg::kBlanco, ui::Align::Center);
 }
 

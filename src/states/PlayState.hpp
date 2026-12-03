@@ -27,6 +27,7 @@ private:
     void awardRoundCoins(int winnerId);
     void drawHud(sf::RenderTarget& target) const;
     void drawPlayerPanel(sf::RenderTarget& target, int playerId, float x, ui::Align align) const;
+    void drawCountdown(sf::RenderTarget& target) const;
     void drawBanner(sf::RenderTarget& target, const std::string& title, const std::string& subtitle) const;
 
     // Ojo con el orden: el bus se declara primero para que viva más que sus observadores.
@@ -43,7 +44,9 @@ private:
 
     bool vsAI_;
     float hudAnim_{0.f};
-    float endTimer_{-1.f};  // < 0: ronda en curso; >= 0: cuenta regresiva para la siguiente ronda
+    float countdownTimer_{0.f};  // > 0: conteo regresivo 3, 2, 1 antes de iniciar el movimiento
+    float goBannerTimer_{0.f};   // > 0: cartel breve "¡YA!" al terminar el conteo
+    float endTimer_{-1.f};       // < 0: ronda en curso; >= 0: cuenta regresiva para la siguiente ronda
     int roundWinner_{-1};
     int round_{0};
     bool paused_{false};

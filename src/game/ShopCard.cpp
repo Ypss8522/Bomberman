@@ -408,26 +408,42 @@ void CardShopOverlay::dealCards(const UnlockedBonuses& unlocked) {
     }
 }
 
+namespace {
+
+constexpr float kPanelW = 820.f;
+constexpr float kPanelH = 640.f;
+
+sf::Vector2f shopOrigin() {
+    return {(static_cast<float>(cfg::kWindowW) - kPanelW) * 0.5f,
+            (static_cast<float>(cfg::kWindowH) - kPanelH) * 0.5f};
+}
+
+}  // namespace
+
 sf::FloatRect CardShopOverlay::playerTabRect(int playerIdx, bool vsAI) {
-    if (vsAI) return {238.f, 112.f, 340.f, 44.f};
-    return playerIdx == 0 ? sf::FloatRect{52.f, 112.f, 340.f, 44.f}
-                          : sf::FloatRect{424.f, 112.f, 340.f, 44.f};
+    const sf::Vector2f o = shopOrigin();
+    if (vsAI) return {o.x + 240.f, o.y + 72.f, 340.f, 44.f};
+    return playerIdx == 0 ? sf::FloatRect{o.x + 52.f, o.y + 72.f, 346.f, 44.f}
+                          : sf::FloatRect{o.x + 422.f, o.y + 72.f, 346.f, 44.f};
 }
 
 sf::FloatRect CardShopOverlay::cardRect(std::size_t idx) {
-    constexpr float kCardW = 172.f;
-    constexpr float kCardH = 290.f;
-    constexpr float kGap = 14.f;
-    constexpr float kStartX = (static_cast<float>(cfg::kWindowW) - (4.f * kCardW + 3.f * kGap)) / 2.f;
-    return {kStartX + static_cast<float>(idx) * (kCardW + kGap), 174.f, kCardW, kCardH};
+    const sf::Vector2f o = shopOrigin();
+    constexpr float kCardW = 176.f;
+    constexpr float kCardH = 294.f;
+    constexpr float kGap = 16.f;
+    constexpr float kStartX = (kPanelW - (4.f * kCardW + 3.f * kGap)) * 0.5f;
+    return {o.x + kStartX + static_cast<float>(idx) * (kCardW + kGap), o.y + 134.f, kCardW, kCardH};
 }
 
 sf::FloatRect CardShopOverlay::rerollButtonRect() {
-    return {128.f, 514.f, 260.f, 48.f};
+    const sf::Vector2f o = shopOrigin();
+    return {o.x + 130.f, o.y + 478.f, 265.f, 48.f};
 }
 
 sf::FloatRect CardShopOverlay::playButtonRect() {
-    return {428.f, 514.f, 260.f, 48.f};
+    const sf::Vector2f o = shopOrigin();
+    return {o.x + 425.f, o.y + 478.f, 265.f, 48.f};
 }
 
 bool CardShopOverlay::tryBuySlot(int playerIdx, std::size_t slotIdx, std::array<PlayerLoadout, 2>& loadouts,
@@ -599,22 +615,23 @@ void CardShopOverlay::draw(sf::RenderTarget& target, const sf::Font* font,
 
     const float w = static_cast<float>(cfg::kWindowW);
     const float h = static_cast<float>(cfg::kWindowH);
+    const sf::Vector2f o = shopOrigin();
     const sf::Vector2f mp(static_cast<float>(mousePos.x), static_cast<float>(mousePos.y));
 
     sf::RectangleShape backdrop({w, h});
     backdrop.setFillColor(sf::Color(10, 6, 12, 215));
     target.draw(backdrop);
 
-    sf::RectangleShape panel({768.f, 626.f});
-    panel.setPosition(24.f, 42.f);
+    sf::RectangleShape panel({kPanelW, kPanelH});
+    panel.setPosition(o.x, o.y);
     panel.setFillColor(sf::Color(28, 15, 24, 248));
     panel.setOutlineThickness(2.5f);
     panel.setOutlineColor(cfg::kDorado);
     target.draw(panel);
 
-    ui::drawText(target, font, "TIENDA DE CARTAS (DROPS EN LIBROS)", 26, {w / 2.f, 54.f}, cfg::kDorado,
+    ui::drawText(target, font, "TIENDA DE CARTAS (DROPS EN LIBROS)", 27, {w / 2.f, o.y + 14.f}, cfg::kDorado,
                  ui::Align::Center, true);
-    ui::drawText(target, font, headerTitle_, 14, {w / 2.f, 88.f}, cfg::kBlanco, ui::Align::Center);
+    ui::drawText(target, font, headerTitle_, 14, {w / 2.f, o.y + 48.f}, cfg::kBlanco, ui::Align::Center);
 
     // Pestaña(s) de jugador
     const int tabCount = vsAI_ ? 1 : 2;
@@ -657,7 +674,7 @@ void CardShopOverlay::draw(sf::RenderTarget& target, const sf::Font* font,
                        slot.purchasedBy);
     }
 
-    ui::drawText(target, font, feedback_, 15, {w / 2.f, 478.f}, feedbackColor_, ui::Align::Center, true);
+    ui::drawText(target, font, feedback_, 15, {w / 2.f, o.y + 442.f}, feedbackColor_, ui::Align::Center, true);
 
     const sf::FloatRect rerollR = rerollButtonRect();
     const std::string rerollLabel = freeRerollLeft_ ? "[R] Cambiar Cartas (Gratis)" : "[R] Cambiar Cartas (1 mon.)";
@@ -676,13 +693,13 @@ void CardShopOverlay::draw(sf::RenderTarget& target, const sf::Font* font,
 
     if (vsAI_) {
         ui::drawText(target, font, "A/D o Flechas elegir  ESPACIO/ENTER comprar  |  R cambiar  |  C jugar", 13,
-                     {w / 2.f, 586.f}, sf::Color(215, 205, 210), ui::Align::Center);
+                     {w / 2.f, o.y + 550.f}, sf::Color(215, 205, 210), ui::Align::Center);
     } else {
         ui::drawText(target, font, "J1: A/D + ESPACIO   |   J2: Flechas + ENTER   |   TAB cambiar alumno mouse", 13,
-                     {w / 2.f, 586.f}, sf::Color(215, 205, 210), ui::Align::Center);
+                     {w / 2.f, o.y + 550.f}, sf::Color(215, 205, 210), ui::Align::Center);
     }
     ui::drawText(target, font, "Nota: las cartas activan sus bonificadores para que aparezcan al romper libros.", 13,
-                 {w / 2.f, 610.f}, sf::Color(175, 220, 245), ui::Align::Center);
+                 {w / 2.f, o.y + 576.f}, sf::Color(175, 220, 245), ui::Align::Center);
 }
 
 }  // namespace bm

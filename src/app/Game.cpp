@@ -12,8 +12,15 @@ Game::Game() {
 }
 
 void Game::recreateWindow() {
-    const sf::VideoMode mode = fullscreen_ ? sf::VideoMode::getDesktopMode()
-                                           : sf::VideoMode(cfg::kWindowW, cfg::kWindowH);
+    sf::VideoMode mode = sf::VideoMode::getDesktopMode();
+    if (!fullscreen_) {
+        const float maxW = static_cast<float>(mode.width) * 0.90f;
+        const float maxH = static_cast<float>(mode.height) * 0.85f;
+        const float s = std::min({1.f, maxW / static_cast<float>(cfg::kWindowW), maxH / static_cast<float>(cfg::kWindowH)});
+        const unsigned winW = static_cast<unsigned>(std::lround(static_cast<float>(cfg::kWindowW) * s));
+        const unsigned winH = static_cast<unsigned>(std::lround(static_cast<float>(cfg::kWindowH) * s));
+        mode = sf::VideoMode(winW, winH);
+    }
     const sf::Uint32 style = fullscreen_ ? sf::Style::Fullscreen : (sf::Style::Titlebar | sf::Style::Close);
     window_.create(mode, "Bomberman UNSA - Tecnologia de Objetos", style);
     window_.setFramerateLimit(60);

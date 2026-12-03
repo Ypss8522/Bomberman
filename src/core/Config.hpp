@@ -8,15 +8,15 @@
 namespace bm::cfg {
 
 // ---- Tablero y ventana ----
-inline constexpr int kCols = 17;
-inline constexpr int kRows = 13;
-inline constexpr int kTile = 48;
-inline constexpr int kHudHeight = 80;
+inline constexpr int kCols = 23;
+inline constexpr int kRows = 15;
+inline constexpr int kTile = 52;
+inline constexpr int kHudHeight = 84;
 inline constexpr unsigned kWindowW = kCols * kTile;
 inline constexpr unsigned kWindowH = kRows * kTile + kHudHeight;
 
 // ---- Reglas del juego ----
-inline constexpr float kFuseTime = 2.4f;        // segundos hasta que explota una bomba
+inline constexpr float kFuseTime = 2.6f;        // segundos hasta que explota una bomba
 inline constexpr float kClockFuseTime = 6.0f;   // mecha extendida para Bomba Reloj
 inline constexpr float kFlameTime = 0.45f;      // duración de las llamas
 inline constexpr float kSlideStep = 0.07f;      // segundos por casilla de una bomba empujada
@@ -38,9 +38,9 @@ inline constexpr int kRerollCost = 1;
 inline constexpr int kBaseRange = 2;
 inline constexpr int kMaxRange = 8;
 inline constexpr int kMaxBombs = 6;
-inline constexpr float kBaseSpeed = 4.0f;       // casillas por segundo
-inline constexpr float kSpeedStep = 0.7f;
-inline constexpr float kMaxSpeed = 7.5f;
+inline constexpr float kBaseSpeed = 2.4f;       // casillas por segundo (más táctica y controlable)
+inline constexpr float kSpeedStep = 0.35f;
+inline constexpr float kMaxSpeed = 4.5f;
 
 // ---- Paleta UNSA (ajústala a la paleta oficial de tu universidad) ----
 inline const sf::Color kGuinda{155, 28, 49};

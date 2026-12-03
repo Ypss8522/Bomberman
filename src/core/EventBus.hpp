@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <utility>
@@ -15,8 +16,16 @@ struct BombPlaced       { int owner; Point tile; };
 struct BombExploded     { int owner; Point tile; };
 struct BlockDestroyed   { Point tile; };
 struct PowerUpSpawned   { Point tile; };
-struct PowerUpCollected { int player; std::string name; };
-struct CoinCollected    { int player; int amount; };
+struct PowerUpCollected {
+    int player;
+    std::string name;
+    Point tile;
+    std::uint8_t r;
+    std::uint8_t g;
+    std::uint8_t b;
+    bool rare;
+};
+struct CoinCollected    { int player; int amount; Point tile; };
 struct CardPurchased    { int player; std::string cardName; int cost; };
 struct PlayerDied       { int player; };
 struct RoundEnded       { int winner; };  // -1 = empate

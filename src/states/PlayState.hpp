@@ -6,6 +6,7 @@
 #include "game/BotController.hpp"
 #include "game/InputHandler.hpp"
 #include "game/Observers.hpp"
+#include "game/PickupEffects.hpp"
 #include "game/Player.hpp"
 #include "game/PowerUp.hpp"
 #include "game/ShopCard.hpp"
@@ -34,10 +35,11 @@ private:
     EventBus bus_;
     Scoreboard scoreboard_;
     MessageFeed feed_;
+    PickupEffects fx_;
     std::array<PlayerLoadout, 2> loadouts_{};
     UnlockedBonuses unlocked_{};
     std::unique_ptr<World> world_;
-    CardShopOverlay shop_;
+    AlmanacView shop_;
     InputHandler input1_;
     InputHandler input2_;
     BotController bot_;

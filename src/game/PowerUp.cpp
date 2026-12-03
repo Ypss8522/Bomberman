@@ -42,6 +42,14 @@ public:
     PowerUpIcon icon() const override { return PowerUpIcon::Ring; }
 };
 
+class KickEffect final : public PowerUpEffect {
+public:
+    void apply(Player& p) const override { p.grantKick(); }
+    std::string name() const override { return "Patada"; }
+    sf::Color color() const override { return sf::Color(110, 200, 70); }
+    PowerUpIcon icon() const override { return PowerUpIcon::Boot; }
+};
+
 class ClockBombEffect final : public PowerUpEffect {
 public:
     void apply(Player& p) const override { p.grantClockBomb(); }
@@ -110,6 +118,7 @@ std::unique_ptr<PowerUpEffect> PowerUpFactory::create(PowerUpType type) {
         case PowerUpType::Speed:         return std::make_unique<SpeedUpEffect>();
         case PowerUpType::ExtraBomb:     return std::make_unique<ExtraBombEffect>();
         case PowerUpType::Shield:        return std::make_unique<ShieldEffect>();
+        case PowerUpType::Kick:          return std::make_unique<KickEffect>();
         case PowerUpType::ClockBomb:     return std::make_unique<ClockBombEffect>();
         case PowerUpType::HomingBomb:    return std::make_unique<HomingBombEffect>();
         case PowerUpType::PiercingFlame: return std::make_unique<PiercingFlameEffect>();
@@ -136,38 +145,16 @@ PowerUpType PowerUpFactory::randomType(const UnlockedBonuses& unlocked) {
     }
 
     const int roll = Random::instance().range(1, 100);
-    if (roll <= 30) return PowerUpType::Range;
-    if (roll <= 58) return PowerUpType::Speed;
-    if (roll <= 86) return PowerUpType::ExtraBomb;
-    return PowerUpType::Shield;
+    if (roll <= 24) return PowerUpType::Range;
+    if (roll <= 46) return PowerUpType::Speed;
+    if (roll <= 70) return PowerUpType::ExtraBomb;
+    if (roll <= 82) return PowerUpType::Shield;
+    return PowerUpType::Kick;
 }
 
-void PowerUp::draw(sf::RenderTarget& target) const {
-    const float k = static_cast<float>(cfg::kTile) / 48.f;
-    sf::Vector2f c = cfg::tileCenter(tile());
-    c.y += std::sin(age_ * 4.f) * 2.f * k;
-
-    if (effect_->isRare()) {
-        const float pulseR = (19.5f + 1.5f * std::sin(age_ * 7.f)) * k;
-        sf::CircleShape halo(pulseR);
-        halo.setOrigin(pulseR, pulseR);
-        halo.setPosition(c);
-        halo.setFillColor(sf::Color::Transparent);
-        halo.setOutlineThickness(2.f * k);
-        halo.setOutlineColor(cfg::kDorado);
-        target.draw(halo);
-    }
-
-    sf::CircleShape disc(16.f * k);
-    disc.setOrigin(16.f * k, 16.f * k);
-    disc.setPosition(c);
-    disc.setFillColor(effect_->color());
-    disc.setOutlineThickness(2.f * k);
-    disc.setOutlineColor(cfg::kBlanco);
-    target.draw(disc);
-
+void drawPowerUpIcon(sf::RenderTarget& target, PowerUpIcon icon, sf::Vector2f c, float k) {
     const sf::Color ink = cfg::kBlanco;
-    switch (effect_->icon()) {
+    switch (icon) {
         case PowerUpIcon::Cross: {
             sf::RectangleShape h({18.f * k, 5.f * k});
             h.setOrigin(9.f * k, 2.5f * k);
@@ -209,6 +196,26 @@ void PowerUp::draw(sf::RenderTarget& target) const {
             r.setOutlineThickness(3.f * k);
             r.setOutlineColor(ink);
             target.draw(r);
+            break;
+        }
+        case PowerUpIcon::Boot: {
+            sf::RectangleShape shaft({5.f * k, 10.f * k});
+            shaft.setOrigin(2.5f * k, 5.f * k);
+            shaft.setPosition(c.x - 2.5f * k, c.y - 2.5f * k);
+            shaft.setFillColor(ink);
+            target.draw(shaft);
+
+            sf::RectangleShape foot({12.f * k, 5.f * k});
+            foot.setOrigin(6.f * k, 2.5f * k);
+            foot.setPosition(c.x + 1.f * k, c.y + 3.f * k);
+            foot.setFillColor(ink);
+            target.draw(foot);
+
+            sf::RectangleShape sole({12.f * k, 1.8f * k});
+            sole.setOrigin(6.f * k, 0.9f * k);
+            sole.setPosition(c.x + 1.f * k, c.y + 6.4f * k);
+            sole.setFillColor(sf::Color(40, 65, 30));
+            target.draw(sole);
             break;
         }
         case PowerUpIcon::Clock: {
@@ -337,6 +344,33 @@ void PowerUp::draw(sf::RenderTarget& target) const {
             break;
         }
     }
+}
+
+void PowerUp::draw(sf::RenderTarget& target) const {
+    const float k = static_cast<float>(cfg::kTile) / 48.f;
+    sf::Vector2f c = cfg::tileCenter(tile());
+    c.y += std::sin(age_ * 4.f) * 2.f * k;
+
+    if (effect_->isRare()) {
+        const float pulseR = (19.5f + 1.5f * std::sin(age_ * 7.f)) * k;
+        sf::CircleShape halo(pulseR);
+        halo.setOrigin(pulseR, pulseR);
+        halo.setPosition(c);
+        halo.setFillColor(sf::Color::Transparent);
+        halo.setOutlineThickness(2.f * k);
+        halo.setOutlineColor(cfg::kDorado);
+        target.draw(halo);
+    }
+
+    sf::CircleShape disc(16.f * k);
+    disc.setOrigin(16.f * k, 16.f * k);
+    disc.setPosition(c);
+    disc.setFillColor(effect_->color());
+    disc.setOutlineThickness(2.f * k);
+    disc.setOutlineColor(cfg::kBlanco);
+    target.draw(disc);
+
+    drawPowerUpIcon(target, effect_->icon(), c, k);
 }
 
 }  // namespace bm

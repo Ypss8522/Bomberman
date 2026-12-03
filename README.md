@@ -10,13 +10,13 @@ Los personajes son alumnos, el tablero usa los colores de la UNSA (guinda y dora
 | Poner bomba | ESPACIO | ENTER |
 | Detonar Bomba Reloj | E / Shift Izq | Shift Der / M |
 
-`F11` alterna pantalla completa / ventana · `T` abre la tienda en partida · `P` pausa · `ESC` vuelve al menú · gana el **mejor de 5** (3 rondas).
+`F11` alterna pantalla completa / ventana · `T` abre el Almanaque-Tienda en partida · `P` pausa · `ESC` vuelve al menú · gana el **mejor de 5** (3 rondas).
 
 **Modo vs IA (`BotController`):** puedes jugar solo contra la IA UNSA (que caza al Jugador 1, abre camino con bombas y esquiva explosiones) o en modo local para 2 jugadores.
 
-**Empujar bombas:** camina hacia una bomba y saldrá deslizándose hasta chocar con un muro, bloque, otra bomba o un jugador.
+**Empujar bombas (Patada):** no se tiene al inicio; al recoger el poder **Patada** de los libros destruidos puedes empujar bombas caminando hacia ellas para que salgan deslizándose.
 
-**Monedas y Tienda de Cartas:** la partida comienza directo en el tablero (sin escoger cartas al inicio). Al romper bloques (libros) caen monedas (`+1` o `+2`) y bonificadores; al comprar cartas en la tienda (`T` o entre rondas), **desbloqueas** esos bonificadores especiales para que aparezcan al destruir libros:
+**Monedas, Almanaque-Tienda y Feedback visual:** cada ronda inicia tras un conteo `3, 2, 1` directo en el tablero (la tienda ya no aparece entre rondas). Al recoger poderes se muestran anillos expansivos, partículas, texto flotante, destello en el personaje y en el HUD. Al romper libros caen monedas (`+1` o `+2`) y bonificadores; pulsando **`T`** durante la partida abres el Almanaque-Tienda estilo PvZ1 para desbloquear nuevos bonificadores en los libros:
 - **Bomba Reloj:** mecha de 6 s y detonación remota (`E` / `Shift Der`).
 - **Bomba Sabueso:** persigue sola al enemigo vivo más cercano por el mapa.
 - **Fuego Perforante:** llamas de plasma azul que atraviesan varios libros sin detenerse.

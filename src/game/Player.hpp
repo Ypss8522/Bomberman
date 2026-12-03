@@ -59,6 +59,13 @@ public:
     bool hasGhostStep() const { return ghostStep_; }
     void grantGhostStep() { ghostStep_ = true; }
 
+    bool hasKick() const { return canKick_; }
+    void grantKick() { canKick_ = true; }
+    void flashPickup(sf::Color c) {
+        pickupFlash_ = 0.6f;
+        pickupColor_ = c;
+    }
+
     // Efectos de los power-ups (con topes para que el juego no se rompa).
     void increaseRange() { stats_.range = std::min(stats_.range + 1, cfg::kMaxRange); }
     void increaseSpeed() { stats_.speed = std::min(stats_.speed + cfg::kSpeedStep, cfg::kMaxSpeed); }
@@ -75,11 +82,14 @@ private:
     bool homingBomb_{false};
     bool piercingFlame_{false};
     bool ghostStep_{false};
+    bool canKick_{false};
     Direction desired_{Direction::None};
     Direction facing_{Direction::Down};
     bool alive_{true};
     float shieldTime_{0.f};
     float animTime_{0.f};
+    float pickupFlash_{0.f};
+    sf::Color pickupColor_{sf::Color::White};
 };
 
 }  // namespace bm

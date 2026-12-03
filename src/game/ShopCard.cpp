@@ -2,13 +2,20 @@
 #include <algorithm>
 #include <cmath>
 #include "core/Config.hpp"
-#include "core/Random.hpp"
 #include "game/World.hpp"
 #include "ui/Ui.hpp"
 
 namespace bm {
 
 namespace {
+
+constexpr float kPanelW = 1100.f;
+constexpr float kPanelH = 790.f;
+
+sf::Vector2f panelOrigin() {
+    return {(static_cast<float>(cfg::kWindowW) - kPanelW) * 0.5f,
+            (static_cast<float>(cfg::kWindowH) - kPanelH) * 0.5f};
+}
 
 const std::vector<CardDef>& buildCatalog() {
     static const std::vector<CardDef> kCards = {
@@ -18,8 +25,9 @@ const std::vector<CardDef>& buildCatalog() {
             "EPICA",
             4,
             sf::Color(70, 145, 255),
-            "Desbloquea en libros: bombas detonables (E / Shift Der).",
-            "Al comprar esta carta, el bonificador Bomba Reloj empieza a aparecer al destruir libros. Quien lo recoja tendra mecha de 6s y detonacion remota.",
+            "Mecha de 6s detonable (E / Shift Der).",
+            "Al comprar esta carta, Bomba Reloj empieza a salir al romper libros. Extiende la mecha a 6s y permite detonarla al instante con E (J1) o Shift Der / M (J2).",
+            false,
         },
         {
             CardId::HomingBomb,
@@ -27,8 +35,9 @@ const std::vector<CardDef>& buildCatalog() {
             "LEGENDARIA",
             5,
             sf::Color(235, 68, 95),
-            "Desbloquea en libros: bombas que persiguen al rival.",
-            "Al comprar esta carta, el bonificador Bomba Sabueso podra salir al romper libros. Quien lo recoja soltara bombas que cazan al enemigo.",
+            "Persigue sola al enemigo mas cercano.",
+            "Al comprar esta carta, Bomba Sabueso podra salir al destruir libros. Tras 0.5s en el suelo, camina buscando al rival vivo mas cercano.",
+            false,
         },
         {
             CardId::PiercingFlame,
@@ -36,8 +45,9 @@ const std::vector<CardDef>& buildCatalog() {
             "EPICA",
             4,
             sf::Color(40, 215, 245),
-            "Desbloquea en libros: llamas que atraviesan bloques.",
-            "Al comprar esta carta, el bonificador Fuego Perforante aparecera en libros destruidos. Sus llamas de plasma atraviesan varios bloques seguidos.",
+            "Llamas de plasma que atraviesan libros.",
+            "Al comprar esta carta, Fuego Perforante aparece al romper libros. Tus explosiones atraviesan multiples bloques destructibles sin frenarse.",
+            false,
         },
         {
             CardId::GhostStep,
@@ -45,8 +55,9 @@ const std::vector<CardDef>& buildCatalog() {
             "EPICA",
             3,
             sf::Color(60, 225, 170),
-            "Desbloquea en libros: cruzar bloques destructibles.",
-            "Al comprar esta carta, el bonificador Capa Fantasma podra caer al romper libros y permite caminar a traves de bloques destructibles.",
+            "Camina a traves de bloques destructibles.",
+            "Al comprar esta carta, Capa Fantasma cae de los libros destruidos. Permite cruzar bloques destructibles como atajos y emboscadas.",
+            false,
         },
         {
             CardId::DoublePowder,
@@ -54,8 +65,9 @@ const std::vector<CardDef>& buildCatalog() {
             "COMUN",
             3,
             sf::Color(168, 105, 240),
-            "Desbloquea en libros: +1 Bomba y +1 Alcance juntos.",
-            "Al comprar esta carta, el bonificador Doble Polvora empieza a aparecer en los libros destruidos otorgando +1 Bomba y +1 Alcance de golpe.",
+            "+1 Bomba y +1 Alcance al instante.",
+            "Al comprar esta carta, Doble Polvora sale en los libros destruidos y otorga +1 Bomba simultanea y +1 casilla de alcance al recogerla.",
+            false,
         },
         {
             CardId::TurboShield,
@@ -63,22 +75,144 @@ const std::vector<CardDef>& buildCatalog() {
             "COMUN",
             2,
             sf::Color(232, 183, 55),
-            "Desbloquea en libros: +Velocidad y Escudo UNSA.",
-            "Al comprar esta carta, el bonificador Botas + Escudo aparece en los libros destruidos dando velocidad extra y 6s de Escudo UNSA.",
+            "+Velocidad y Escudo UNSA juntos.",
+            "Al comprar esta carta, Botas + Escudo aparece en los libros destruidos dando velocidad extra y 6 segundos de Escudo UNSA protector.",
+            false,
+        },
+        {
+            CardId::Range,
+            "Alcance +1",
+            "BASICO",
+            0,
+            sf::Color(230, 90, 30),
+            "Aumenta en 1 el largo de tus llamas.",
+            "Poder basico disponible desde el inicio en los libros destruidos. Suma 1 casilla al radio de explosion de todas tus bombas.",
+            true,
+        },
+        {
+            CardId::Speed,
+            "Velocidad +",
+            "BASICO",
+            0,
+            sf::Color(40, 160, 220),
+            "Camina mas rapido por el tablero.",
+            "Poder basico disponible desde el inicio en los libros destruidos. Incrementa tu velocidad de movimiento para esquivar y perseguir mejor.",
+            true,
+        },
+        {
+            CardId::ExtraBomb,
+            "Bomba Extra",
+            "BASICO",
+            0,
+            sf::Color(130, 80, 200),
+            "Coloca una bomba adicional a la vez.",
+            "Poder basico disponible desde el inicio en los libros destruidos. Te permite tener mas bombas activas al mismo tiempo.",
+            true,
+        },
+        {
+            CardId::Shield,
+            "Escudo UNSA",
+            "BASICO",
+            0,
+            sf::Color(214, 168, 40),
+            "Inmunidad temporal frente a explosiones.",
+            "Poder basico disponible desde el inicio en los libros destruidos. Te protege de cualquier llama durante 6 segundos.",
+            true,
+        },
+        {
+            CardId::Kick,
+            "Patada",
+            "BASICO",
+            0,
+            sf::Color(110, 200, 70),
+            "Empuja bombas caminando hacia ellas.",
+            "Empuja bombas caminando hacia ellas. No la tienes al inicio: buscala en los libros.",
+            true,
         },
     };
     return kCards;
 }
 
-void drawBadge(sf::RenderTarget& target, const sf::Font* font, sf::Vector2f pos, const std::string& label,
-               sf::Color bg) {
-    sf::RectangleShape pill({28.f, 20.f});
-    pill.setPosition(pos);
-    pill.setFillColor(bg);
-    pill.setOutlineThickness(1.5f);
-    pill.setOutlineColor(cfg::kBlanco);
-    target.draw(pill);
-    ui::drawText(target, font, label, 12, {pos.x + 14.f, pos.y + 2.f}, cfg::kBlanco, ui::Align::Center, true);
+PowerUpIcon basicIcon(CardId id) {
+    switch (id) {
+        case CardId::Range:     return PowerUpIcon::Cross;
+        case CardId::Speed:     return PowerUpIcon::Arrow;
+        case CardId::ExtraBomb: return PowerUpIcon::Bomb;
+        case CardId::Shield:    return PowerUpIcon::Ring;
+        case CardId::Kick:      return PowerUpIcon::Boot;
+        default:                return PowerUpIcon::Cross;
+    }
+}
+
+void drawSeedPacket(sf::RenderTarget& target, const sf::Font* font, sf::FloatRect r, const CardDef& card,
+                    float animTime, bool selected, bool hovered, bool unlockedKnown, bool isUnlocked,
+                    float flashAlpha) {
+    const sf::Vector2f pos(r.left, selected ? r.top - 4.f : r.top);
+
+    if (selected) {
+        sf::RectangleShape glow({r.width + 8.f, r.height + 8.f});
+        glow.setPosition(pos.x - 4.f, pos.y - 4.f);
+        glow.setFillColor(sf::Color(card.accent.r, card.accent.g, card.accent.b, 70));
+        target.draw(glow);
+    }
+
+    // Cuerpo de pergamino del sobre
+    sf::RectangleShape body({r.width, r.height});
+    body.setPosition(pos);
+    body.setFillColor(sf::Color(226, 208, 160));
+    body.setOutlineThickness(selected ? 3.5f : 2.f);
+    body.setOutlineColor(selected ? cfg::kDorado
+                                  : (hovered ? sf::Color(200, 155, 90) : sf::Color(110, 72, 38)));
+    target.draw(body);
+
+    // Franja superior con rareza
+    sf::RectangleShape topBand({r.width, 18.f});
+    topBand.setPosition(pos);
+    topBand.setFillColor(cfg::shade(card.accent, 0.75f));
+    target.draw(topBand);
+
+    const float cx = pos.x + r.width * 0.5f;
+    ui::drawText(target, font, card.rarity, 10, {cx, pos.y + 2.f}, cfg::kBlanco, ui::Align::Center, true);
+
+    // Ventana de arte verde estilo sobre PvZ1
+    sf::RectangleShape artBox({r.width - 16.f, 82.f});
+    artBox.setPosition(pos.x + 8.f, pos.y + 24.f);
+    artBox.setFillColor(sf::Color(40, 70, 40));
+    artBox.setOutlineThickness(1.5f);
+    artBox.setOutlineColor(sf::Color(92, 62, 34));
+    target.draw(artBox);
+
+    drawCardArtwork(target, card.id, {cx, pos.y + 65.f}, 0.95f, animTime);
+
+    ui::drawText(target, font, card.name, 12, {cx, pos.y + 110.f}, sf::Color(50, 32, 18), ui::Align::Center, true);
+
+    // Franja inferior
+    const sf::FloatRect bot{pos.x + 6.f, pos.y + r.height - 28.f, r.width - 12.f, 22.f};
+    sf::RectangleShape footer({bot.width, bot.height});
+    footer.setPosition(bot.left, bot.top);
+
+    if (card.basic) {
+        footer.setFillColor(sf::Color(72, 86, 106));
+        target.draw(footer);
+        ui::drawText(target, font, "BASICO", 11, {cx, bot.top + 3.f}, cfg::kBlanco, ui::Align::Center, true);
+    } else if (unlockedKnown && isUnlocked) {
+        footer.setFillColor(sf::Color(48, 120, 62));
+        target.draw(footer);
+        ui::drawText(target, font, "ACTIVA", 11, {cx, bot.top + 3.f}, cfg::kBlanco, ui::Align::Center, true);
+    } else {
+        footer.setFillColor(sf::Color(82, 52, 28));
+        target.draw(footer);
+        ui::drawCoinIcon(target, font, {cx - 18.f, bot.top + 11.f}, 8.f, animTime, 1);
+        ui::drawText(target, font, std::to_string(card.cost), 13, {cx - 4.f, bot.top + 2.f}, cfg::kDorado,
+                     ui::Align::Left, true);
+    }
+
+    if (flashAlpha > 0.f) {
+        sf::RectangleShape flash({r.width, r.height});
+        flash.setPosition(pos);
+        flash.setFillColor(sf::Color(255, 240, 170, static_cast<sf::Uint8>(200.f * flashAlpha)));
+        target.draw(flash);
+    }
 }
 
 }  // namespace
@@ -102,6 +236,11 @@ bool isCardUnlocked(const UnlockedBonuses& unlocked, CardId id) {
         case CardId::GhostStep:     return unlocked.ghostStep;
         case CardId::DoublePowder:  return unlocked.doublePowder;
         case CardId::TurboShield:   return unlocked.turboShield;
+        case CardId::Range:
+        case CardId::Speed:
+        case CardId::ExtraBomb:
+        case CardId::Shield:
+        case CardId::Kick:          return true;
     }
     return false;
 }
@@ -114,6 +253,11 @@ void unlockCard(UnlockedBonuses& unlocked, CardId id) {
         case CardId::GhostStep:     unlocked.ghostStep = true; break;
         case CardId::DoublePowder:  unlocked.doublePowder = true; break;
         case CardId::TurboShield:   unlocked.turboShield = true; break;
+        case CardId::Range:
+        case CardId::Speed:
+        case CardId::ExtraBomb:
+        case CardId::Shield:
+        case CardId::Kick:          break;
     }
 }
 
@@ -291,250 +435,147 @@ void drawCardArtwork(sf::RenderTarget& target, CardId id, sf::Vector2f c, float 
             target.draw(arrow);
             break;
         }
-    }
-}
-
-void drawCardWidget(sf::RenderTarget& target, const sf::Font* font, sf::FloatRect rect, const CardDef& card,
-                    float animTime, bool focusP1, bool focusP2, bool hovered, bool purchased,
-                    bool alreadyUnlocked, bool canAfford, int purchasedBy) {
-    const bool dimmed = purchased || alreadyUnlocked;
-    const bool highlight = !dimmed && (focusP1 || focusP2 || hovered);
-
-    if (highlight) {
-        sf::RectangleShape glow({rect.width + 8.f, rect.height + 8.f});
-        glow.setPosition(rect.left - 4.f, rect.top - 4.f);
-        glow.setFillColor(sf::Color(card.accent.r, card.accent.g, card.accent.b, 55));
-        target.draw(glow);
-    }
-
-    sf::RectangleShape body({rect.width, rect.height});
-    body.setPosition(rect.left, rect.top);
-    body.setFillColor(dimmed ? sf::Color(32, 24, 30) : sf::Color(44, 24, 36));
-    body.setOutlineThickness(highlight ? 3.f : 1.8f);
-    body.setOutlineColor(highlight ? card.accent : sf::Color(115, 78, 92));
-    target.draw(body);
-
-    sf::RectangleShape header({rect.width, 26.f});
-    header.setPosition(rect.left, rect.top);
-    header.setFillColor(dimmed ? sf::Color(60, 50, 58) : cfg::shade(card.accent, 0.72f));
-    target.draw(header);
-
-    const float cx = rect.left + rect.width / 2.f;
-    ui::drawText(target, font, card.rarity, 11, {cx, rect.top + 6.f}, cfg::kBlanco, ui::Align::Center, true);
-
-    sf::RectangleShape artBox({rect.width - 20.f, 92.f});
-    artBox.setPosition(rect.left + 10.f, rect.top + 34.f);
-    artBox.setFillColor(sf::Color(24, 15, 22));
-    artBox.setOutlineThickness(1.f);
-    artBox.setOutlineColor(sf::Color(85, 55, 70));
-    target.draw(artBox);
-
-    drawCardArtwork(target, card.id, {cx, rect.top + 80.f}, 0.92f, animTime);
-
-    ui::drawText(target, font, card.name, 16, {cx, rect.top + 134.f},
-                 dimmed ? sf::Color(165, 155, 160) : card.accent, ui::Align::Center, true);
-
-    ui::drawWrappedText(target, font, card.shortDesc, 13,
-                        {rect.left + 12.f, rect.top + 162.f, rect.width - 24.f, 76.f},
-                        dimmed ? sf::Color(150, 145, 150) : cfg::kBlanco, ui::Align::Center, 3.f);
-
-    const float footerY = rect.top + rect.height - 40.f;
-    sf::RectangleShape footer({rect.width - 16.f, 32.f});
-    footer.setPosition(rect.left + 8.f, footerY);
-    if (purchased) {
-        footer.setFillColor(sf::Color(48, 70, 55));
-        target.draw(footer);
-        const std::string tag = purchasedBy >= 0 ? "ACTIVADA J" + std::to_string(purchasedBy + 1) : "ACTIVADA";
-        ui::drawText(target, font, tag, 13, {cx, footerY + 8.f}, sf::Color(145, 240, 175), ui::Align::Center, true);
-    } else if (alreadyUnlocked) {
-        footer.setFillColor(sf::Color(55, 48, 62));
-        target.draw(footer);
-        ui::drawText(target, font, "DESBLOQUEADA", 12, {cx, footerY + 8.f}, sf::Color(190, 230, 200),
-                     ui::Align::Center, true);
-    } else {
-        footer.setFillColor(canAfford ? sf::Color(68, 42, 22) : sf::Color(60, 26, 30));
-        footer.setOutlineThickness(1.f);
-        footer.setOutlineColor(canAfford ? cfg::kDorado : sf::Color(180, 70, 75));
-        target.draw(footer);
-
-        ui::drawCoinIcon(target, font, {cx - 24.f, footerY + 16.f}, 10.f, animTime, 1);
-        const std::string price = std::to_string(card.cost) + " mon.";
-        ui::drawText(target, font, price, 14, {cx - 8.f, footerY + 7.f},
-                     canAfford ? cfg::kDorado : sf::Color(235, 110, 115), ui::Align::Left, true);
-    }
-
-    if (focusP1) drawBadge(target, font, {rect.left + 6.f, rect.top + 3.f}, "J1", cfg::kAlumno1);
-    if (focusP2) {
-        drawBadge(target, font, {rect.left + rect.width - 34.f, rect.top + 3.f}, "J2", sf::Color(60, 120, 210));
-    }
-}
-
-// ---------------- CardShopOverlay ----------------
-
-void CardShopOverlay::open(bool midRound, bool vsAI, const UnlockedBonuses& unlocked,
-                           const std::string& headerTitle) {
-    open_ = true;
-    midRound_ = midRound;
-    vsAI_ = vsAI;
-    headerTitle_ = headerTitle;
-    activeMouseBuyer_ = 0;
-    cursors_ = {0, 1};
-    freeRerollLeft_ = true;
-    feedback_ = "Comprar una carta desbloquea ese bonificador al romper libros.";
-    feedbackColor_ = cfg::kDorado;
-    dealCards(unlocked);
-}
-
-void CardShopOverlay::dealCards(const UnlockedBonuses& unlocked) {
-    std::vector<CardId> locked;
-    std::vector<CardId> already;
-    for (const CardDef& c : allCards()) {
-        if (isCardUnlocked(unlocked, c.id)) already.push_back(c.id);
-        else locked.push_back(c.id);
-    }
-
-    auto shuffleVec = [](std::vector<CardId>& v) {
-        for (int i = static_cast<int>(v.size()) - 1; i > 0; --i) {
-            const int j = Random::instance().range(0, i);
-            std::swap(v[static_cast<std::size_t>(i)], v[static_cast<std::size_t>(j)]);
+        case CardId::Range:
+        case CardId::Speed:
+        case CardId::ExtraBomb:
+        case CardId::Shield:
+        case CardId::Kick: {
+            sf::CircleShape disc(26.f * s);
+            disc.setOrigin(26.f * s, 26.f * s);
+            disc.setPosition(c);
+            disc.setFillColor(accent);
+            disc.setOutlineThickness(2.f * s);
+            disc.setOutlineColor(cfg::kBlanco);
+            target.draw(disc);
+            drawPowerUpIcon(target, basicIcon(id), c, 1.6f * s);
+            break;
         }
-    };
-    shuffleVec(locked);
-    shuffleVec(already);
-
-    locked.insert(locked.end(), already.begin(), already.end());
-    for (std::size_t i = 0; i < slots_.size(); ++i) {
-        slots_[i] = {locked[i], -1};
     }
 }
 
-namespace {
+// ---------------- AlmanacView ----------------
 
-constexpr float kPanelW = 820.f;
-constexpr float kPanelH = 640.f;
-
-sf::Vector2f shopOrigin() {
-    return {(static_cast<float>(cfg::kWindowW) - kPanelW) * 0.5f,
-            (static_cast<float>(cfg::kWindowH) - kPanelH) * 0.5f};
+void AlmanacView::open(Mode mode, bool vsAI) {
+    open_ = true;
+    mode_ = mode;
+    vsAI_ = vsAI;
+    selected_ = 0;
+    activeBuyer_ = 0;
+    purchaseFlash_ = 0.f;
+    purchaseFlashIdx_ = -1;
+    feedback_ = (mode == Mode::Shop)
+                    ? "Desbloquea cartas con monedas para que salgan en los libros."
+                    : "Selecciona cualquier sobre para ver su detalle.";
+    feedbackColor_ = cfg::kDorado;
 }
 
-}  // namespace
-
-sf::FloatRect CardShopOverlay::playerTabRect(int playerIdx, bool vsAI) {
-    const sf::Vector2f o = shopOrigin();
-    if (vsAI) return {o.x + 240.f, o.y + 72.f, 340.f, 44.f};
-    return playerIdx == 0 ? sf::FloatRect{o.x + 52.f, o.y + 72.f, 346.f, 44.f}
-                          : sf::FloatRect{o.x + 422.f, o.y + 72.f, 346.f, 44.f};
+void AlmanacView::update(float dt) {
+    animTime_ += dt;
+    purchaseFlash_ = std::max(0.f, purchaseFlash_ - dt);
 }
 
-sf::FloatRect CardShopOverlay::cardRect(std::size_t idx) {
-    const sf::Vector2f o = shopOrigin();
-    constexpr float kCardW = 176.f;
-    constexpr float kCardH = 294.f;
-    constexpr float kGap = 16.f;
-    constexpr float kStartX = (kPanelW - (4.f * kCardW + 3.f * kGap)) * 0.5f;
-    return {o.x + kStartX + static_cast<float>(idx) * (kCardW + kGap), o.y + 134.f, kCardW, kCardH};
+sf::FloatRect AlmanacView::packetRect(std::size_t idx) {
+    const sf::Vector2f o = panelOrigin();
+    constexpr float kW = 124.f;
+    constexpr float kH = 156.f;
+    constexpr float kGap = 14.f;
+    const std::size_t col = idx % 4;
+    const std::size_t row = idx / 4;
+    return {o.x + 36.f + static_cast<float>(col) * (kW + kGap),
+            o.y + 90.f + static_cast<float>(row) * (kH + kGap), kW, kH};
 }
 
-sf::FloatRect CardShopOverlay::rerollButtonRect() {
-    const sf::Vector2f o = shopOrigin();
-    return {o.x + 130.f, o.y + 478.f, 265.f, 48.f};
+sf::FloatRect AlmanacView::actionButtonRect() {
+    const sf::Vector2f o = panelOrigin();
+    return {o.x + 682.f, o.y + 610.f, 300.f, 50.f};
 }
 
-sf::FloatRect CardShopOverlay::playButtonRect() {
-    const sf::Vector2f o = shopOrigin();
-    return {o.x + 425.f, o.y + 478.f, 265.f, 48.f};
+sf::FloatRect AlmanacView::closeButtonRect() {
+    const sf::Vector2f o = panelOrigin();
+    return {o.x + 844.f, o.y + 706.f, 220.f, 52.f};
 }
 
-bool CardShopOverlay::tryBuySlot(int playerIdx, std::size_t slotIdx, std::array<PlayerLoadout, 2>& loadouts,
-                                 UnlockedBonuses& unlocked, World* world, EventBus& bus) {
-    OfferSlot& slot = slots_[slotIdx];
-    const CardDef& card = cardInfo(slot.id);
-    const std::string pName = "Alumno " + std::to_string(playerIdx + 1);
+sf::FloatRect AlmanacView::playerTabRect(int playerIdx, bool vsAI) {
+    const sf::Vector2f o = panelOrigin();
+    if (vsAI) return {o.x + 36.f, o.y + 700.f, 300.f, 54.f};
+    return (playerIdx == 0) ? sf::FloatRect{o.x + 36.f, o.y + 700.f, 250.f, 54.f}
+                            : sf::FloatRect{o.x + 300.f, o.y + 700.f, 250.f, 54.f};
+}
 
-    if (slot.purchasedBy >= 0 || isCardUnlocked(unlocked, slot.id)) {
-        feedback_ = card.name + " ya esta desbloqueada en los libros del mapa.";
-        feedbackColor_ = sf::Color(235, 175, 100);
-        return false;
+void AlmanacView::tryBuy(int buyer, std::array<PlayerLoadout, 2>* loadouts, UnlockedBonuses* unlocked,
+                         World* world, EventBus* bus) {
+    if (mode_ != Mode::Shop || !loadouts || !unlocked) return;
+
+    const CardDef& card = allCards()[static_cast<std::size_t>(selected_)];
+    const std::string pName = "Alumno " + std::to_string(buyer + 1);
+
+    if (card.basic) {
+        feedback_ = "Poder basico: ya aparece en los libros.";
+        feedbackColor_ = sf::Color(175, 220, 255);
+        return;
     }
 
-    PlayerLoadout& loadout = loadouts[static_cast<std::size_t>(playerIdx)];
+    if (isCardUnlocked(*unlocked, card.id)) {
+        feedback_ = card.name + " ya esta desbloqueada.";
+        feedbackColor_ = sf::Color(245, 175, 85);
+        return;
+    }
+
+    PlayerLoadout& loadout = (*loadouts)[static_cast<std::size_t>(buyer)];
     if (loadout.coins < card.cost) {
-        feedback_ = pName + " necesita " + std::to_string(card.cost) + " monedas para desbloquear " + card.name + ".";
+        feedback_ = pName + " necesita " + std::to_string(card.cost) + " monedas para " + card.name + ".";
         feedbackColor_ = sf::Color(240, 100, 105);
-        return false;
+        return;
     }
 
     loadout.coins -= card.cost;
     if (world) {
-        if (Player* live = world->playerById(playerIdx)) live->spendCoins(card.cost);
+        if (Player* live = world->playerById(buyer)) live->spendCoins(card.cost);
     }
 
-    unlockCard(unlocked, slot.id);
-    if (world) world->setUnlockedBonuses(unlocked);
-    slot.purchasedBy = playerIdx;
+    unlockCard(*unlocked, card.id);
+    if (world) world->setUnlockedBonuses(*unlocked);
+    if (bus) bus->publish(CardPurchased{buyer, card.name, card.cost});
 
-    feedback_ = pName + " desbloqueo " + card.name + " en los bloques!";
-    feedbackColor_ = sf::Color(125, 240, 165);
-    bus.publish(CardPurchased{playerIdx, card.name, card.cost});
-    return true;
+    feedback_ = pName + " desbloqueo " + card.name + " en los libros!";
+    feedbackColor_ = sf::Color(135, 240, 165);
+    purchaseFlash_ = 0.6f;
+    purchaseFlashIdx_ = selected_;
 }
 
-void CardShopOverlay::tryReroll(int playerIdx, std::array<PlayerLoadout, 2>& loadouts,
-                                const UnlockedBonuses& unlocked, World* world) {
-    if (freeRerollLeft_) {
-        freeRerollLeft_ = false;
-        dealCards(unlocked);
-        feedback_ = "Cartas renovadas gratis!";
-        feedbackColor_ = cfg::kDorado;
-        return;
-    }
-
-    PlayerLoadout& loadout = loadouts[static_cast<std::size_t>(playerIdx)];
-    if (loadout.coins < cfg::kRerollCost) {
-        feedback_ = "Alumno " + std::to_string(playerIdx + 1) + " necesita 1 moneda para cambiar cartas.";
-        feedbackColor_ = sf::Color(240, 100, 105);
-        return;
-    }
-    loadout.coins -= cfg::kRerollCost;
-    if (world) {
-        if (Player* live = world->playerById(playerIdx)) live->spendCoins(cfg::kRerollCost);
-    }
-    dealCards(unlocked);
-    feedback_ = "Nuevas cartas repartidas (-1 moneda de Alumno " + std::to_string(playerIdx + 1) + ").";
-    feedbackColor_ = cfg::kDorado;
-}
-
-void CardShopOverlay::handleEvent(const sf::Event& e, std::array<PlayerLoadout, 2>& loadouts,
-                                  UnlockedBonuses& unlocked, World* world, EventBus& bus) {
+void AlmanacView::handleEvent(const sf::Event& e, std::array<PlayerLoadout, 2>* loadouts,
+                              UnlockedBonuses* unlocked, World* world, EventBus* bus) {
     if (!open_) return;
+
+    const int n = static_cast<int>(allCards().size());
 
     if (e.type == sf::Event::MouseButtonPressed && e.mouseButton.button == sf::Mouse::Left) {
         const sf::Vector2f mp(static_cast<float>(e.mouseButton.x), static_cast<float>(e.mouseButton.y));
-        if (!vsAI_) {
-            for (int p = 0; p < 2; ++p) {
-                if (playerTabRect(p, false).contains(mp)) {
-                    activeMouseBuyer_ = p;
-                    feedback_ = "Comprando para Alumno " + std::to_string(p + 1) + ".";
-                    feedbackColor_ = cfg::kDorado;
-                    return;
-                }
-            }
+        if (closeButtonRect().contains(mp)) {
+            close();
+            return;
         }
-        for (std::size_t i = 0; i < slots_.size(); ++i) {
-            if (cardRect(i).contains(mp)) {
-                cursors_[static_cast<std::size_t>(activeMouseBuyer_)] = static_cast<int>(i);
-                tryBuySlot(activeMouseBuyer_, i, loadouts, unlocked, world, bus);
+        for (std::size_t i = 0; i < allCards().size(); ++i) {
+            if (packetRect(i).contains(mp)) {
+                selected_ = static_cast<int>(i);
                 return;
             }
         }
-        if (rerollButtonRect().contains(mp)) {
-            tryReroll(activeMouseBuyer_, loadouts, unlocked, world);
-            return;
-        }
-        if (playButtonRect().contains(mp)) {
-            close();
-            return;
+        if (mode_ == Mode::Shop) {
+            if (!vsAI_) {
+                for (int p = 0; p < 2; ++p) {
+                    if (playerTabRect(p, false).contains(mp)) {
+                        activeBuyer_ = p;
+                        feedback_ = "Comprando para Alumno " + std::to_string(p + 1) + ".";
+                        feedbackColor_ = cfg::kDorado;
+                        return;
+                    }
+                }
+            }
+            if (actionButtonRect().contains(mp)) {
+                tryBuy(activeBuyer_, loadouts, unlocked, world, bus);
+                return;
+            }
         }
         return;
     }
@@ -542,164 +583,220 @@ void CardShopOverlay::handleEvent(const sf::Event& e, std::array<PlayerLoadout, 
     if (e.type != sf::Event::KeyPressed) return;
 
     switch (e.key.code) {
-        // Alumno 1: A / D / W / S + Espacio
-        case sf::Keyboard::A:
-            cursors_[0] = (cursors_[0] >= 4) ? 3 : (cursors_[0] + 3) % 4;
-            break;
-        case sf::Keyboard::D:
-            cursors_[0] = (cursors_[0] >= 4) ? 0 : (cursors_[0] + 1) % 4;
-            break;
-        case sf::Keyboard::S:
-            cursors_[0] = 4;
-            break;
-        case sf::Keyboard::W:
-            if (cursors_[0] == 4) cursors_[0] = 0;
-            break;
-        case sf::Keyboard::Space:
-            if (cursors_[0] == 4) close();
-            else tryBuySlot(0, static_cast<std::size_t>(cursors_[0]), loadouts, unlocked, world, bus);
-            break;
-
-        // Alumno 2 (en modo vsIA también mueve/compra para Alumno 1 cómodamente)
         case sf::Keyboard::Left:
-            if (vsAI_) cursors_[0] = (cursors_[0] >= 4) ? 3 : (cursors_[0] + 3) % 4;
-            else cursors_[1] = (cursors_[1] >= 4) ? 3 : (cursors_[1] + 3) % 4;
+        case sf::Keyboard::A:
+            selected_ = (selected_ + n - 1) % n;
             break;
         case sf::Keyboard::Right:
-            if (vsAI_) cursors_[0] = (cursors_[0] >= 4) ? 0 : (cursors_[0] + 1) % 4;
-            else cursors_[1] = (cursors_[1] >= 4) ? 0 : (cursors_[1] + 1) % 4;
-            break;
-        case sf::Keyboard::Down:
-            if (vsAI_) cursors_[0] = 4;
-            else cursors_[1] = 4;
+        case sf::Keyboard::D:
+            selected_ = (selected_ + 1) % n;
             break;
         case sf::Keyboard::Up:
-            if (vsAI_) {
-                if (cursors_[0] == 4) cursors_[0] = 0;
-            } else {
-                if (cursors_[1] == 4) cursors_[1] = 1;
-            }
+        case sf::Keyboard::W:
+            if (selected_ - 4 >= 0) selected_ -= 4;
+            break;
+        case sf::Keyboard::Down:
+        case sf::Keyboard::S:
+            if (selected_ + 4 < n) selected_ += 4;
+            break;
+        case sf::Keyboard::Space:
+            if (mode_ == Mode::Shop) tryBuy(0, loadouts, unlocked, world, bus);
             break;
         case sf::Keyboard::Return:
-            if (vsAI_) {
-                if (cursors_[0] == 4) close();
-                else tryBuySlot(0, static_cast<std::size_t>(cursors_[0]), loadouts, unlocked, world, bus);
-            } else {
-                if (cursors_[1] == 4) close();
-                else tryBuySlot(1, static_cast<std::size_t>(cursors_[1]), loadouts, unlocked, world, bus);
+            if (mode_ == Mode::Shop) tryBuy(vsAI_ ? 0 : 1, loadouts, unlocked, world, bus);
+            break;
+        case sf::Keyboard::Tab:
+            if (mode_ == Mode::Shop && !vsAI_) {
+                activeBuyer_ = 1 - activeBuyer_;
+                feedback_ = "Comprando para Alumno " + std::to_string(activeBuyer_ + 1) + ".";
+                feedbackColor_ = cfg::kDorado;
             }
             break;
-
-        // Atajos generales
-        case sf::Keyboard::Tab:
-            if (!vsAI_) activeMouseBuyer_ = 1 - activeMouseBuyer_;
-            break;
-        case sf::Keyboard::R:
-            tryReroll(activeMouseBuyer_, loadouts, unlocked, world);
-            break;
-        case sf::Keyboard::C:
+        case sf::Keyboard::Escape:
             close();
             break;
+        case sf::Keyboard::BackSpace:
+            if (mode_ == Mode::Catalog) close();
+            break;
         case sf::Keyboard::T:
-            if (midRound_) close();
+        case sf::Keyboard::C:
+            if (mode_ == Mode::Shop) close();
             break;
         default:
             break;
     }
 }
 
-void CardShopOverlay::draw(sf::RenderTarget& target, const sf::Font* font,
-                           const std::array<PlayerLoadout, 2>& loadouts, const UnlockedBonuses& unlocked,
-                           sf::Vector2i mousePos) const {
+void AlmanacView::draw(sf::RenderTarget& target, const sf::Font* font,
+                       const std::array<PlayerLoadout, 2>* loadouts, const UnlockedBonuses* unlocked,
+                       sf::Vector2i mousePos) const {
     if (!open_) return;
 
-    const float w = static_cast<float>(cfg::kWindowW);
-    const float h = static_cast<float>(cfg::kWindowH);
-    const sf::Vector2f o = shopOrigin();
+    const sf::Vector2f o = panelOrigin();
     const sf::Vector2f mp(static_cast<float>(mousePos.x), static_cast<float>(mousePos.y));
 
-    sf::RectangleShape backdrop({w, h});
-    backdrop.setFillColor(sf::Color(10, 6, 12, 215));
-    target.draw(backdrop);
-
-    sf::RectangleShape panel({kPanelW, kPanelH});
-    panel.setPosition(o.x, o.y);
-    panel.setFillColor(sf::Color(28, 15, 24, 248));
-    panel.setOutlineThickness(2.5f);
-    panel.setOutlineColor(cfg::kDorado);
-    target.draw(panel);
-
-    ui::drawText(target, font, "TIENDA DE CARTAS (DROPS EN LIBROS)", 27, {w / 2.f, o.y + 14.f}, cfg::kDorado,
-                 ui::Align::Center, true);
-    ui::drawText(target, font, headerTitle_, 14, {w / 2.f, o.y + 48.f}, cfg::kBlanco, ui::Align::Center);
-
-    // Pestaña(s) de jugador
-    const int tabCount = vsAI_ ? 1 : 2;
-    for (int p = 0; p < tabCount; ++p) {
-        const sf::FloatRect r = playerTabRect(p, vsAI_);
-        const bool activeBuyer = activeMouseBuyer_ == p;
-        const bool hovered = r.contains(mp);
-        const sf::Color pColor = p == 0 ? cfg::kAlumno1 : cfg::kAlumno2;
-
-        sf::RectangleShape tab({r.width, r.height});
-        tab.setPosition(r.left, r.top);
-        tab.setFillColor(activeBuyer ? sf::Color(66, 30, 46) : sf::Color(38, 22, 32));
-        tab.setOutlineThickness((activeBuyer || hovered) ? 2.5f : 1.5f);
-        tab.setOutlineColor(activeBuyer ? cfg::kDorado : pColor);
-        target.draw(tab);
-
-        const std::string title =
-            "Alumno " + std::to_string(p + 1) + (vsAI_ ? " (Tus monedas)" : (activeBuyer ? " [Mouse]" : ""));
-        ui::drawText(target, font, title, 16, {r.left + 14.f, r.top + 11.f}, pColor, ui::Align::Left, true);
-
-        ui::drawCoinIcon(target, font, {r.left + r.width - 78.f, r.top + 22.f}, 11.f, animTime_, 1);
-        ui::drawText(target, font, std::to_string(loadouts[static_cast<std::size_t>(p)].coins), 18,
-                     {r.left + r.width - 58.f, r.top + 10.f}, cfg::kDorado, ui::Align::Left, true);
+    if (mode_ == Mode::Shop) {
+        sf::RectangleShape veil({static_cast<float>(cfg::kWindowW), static_cast<float>(cfg::kWindowH)});
+        veil.setFillColor(sf::Color(0, 0, 0, 200));
+        target.draw(veil);
     }
 
-    // 4 cartas de la oferta
-    const PlayerLoadout& mouseLoadout = loadouts[static_cast<std::size_t>(activeMouseBuyer_)];
-    for (std::size_t i = 0; i < slots_.size(); ++i) {
-        const sf::FloatRect r = cardRect(i);
-        const OfferSlot& slot = slots_[i];
-        const CardDef& card = cardInfo(slot.id);
-        const bool focus1 = cursors_[0] == static_cast<int>(i);
-        const bool focus2 = !vsAI_ && cursors_[1] == static_cast<int>(i);
-        const bool hovered = r.contains(mp);
-        const bool purchased = slot.purchasedBy >= 0;
-        const bool unlockedAlready = isCardUnlocked(unlocked, slot.id);
-        const bool afford = mouseLoadout.coins >= card.cost;
+    // Marco exterior de madera
+    sf::RectangleShape frame({kPanelW, kPanelH});
+    frame.setPosition(o);
+    frame.setFillColor(sf::Color(70, 42, 24));
+    frame.setOutlineThickness(3.f);
+    frame.setOutlineColor(cfg::kDorado);
+    target.draw(frame);
 
-        drawCardWidget(target, font, r, card, animTime_, focus1, focus2, hovered, purchased, unlockedAlready, afford,
-                       slot.purchasedBy);
+    // Placa superior del título
+    sf::RectangleShape plaque({500.f, 52.f});
+    plaque.setPosition(o.x + 300.f, o.y + 12.f);
+    plaque.setFillColor(sf::Color(96, 58, 32));
+    plaque.setOutlineThickness(2.f);
+    plaque.setOutlineColor(cfg::kDorado);
+    target.draw(plaque);
+
+    const std::string title =
+        (mode_ == Mode::Catalog) ? "ALMANAQUE DE PODERES UNSA" : "TIENDA - ALMANAQUE DE CARTAS";
+    ui::drawText(target, font, title, 26, {o.x + 550.f, o.y + 21.f}, cfg::kDorado, ui::Align::Center, true);
+
+    // Zona de la cuadrícula de sobres (izquierda)
+    sf::RectangleShape gridBox({562.f, 600.f});
+    gridBox.setPosition(o.x + 24.f, o.y + 80.f);
+    gridBox.setFillColor(sf::Color(34, 52, 34));
+    gridBox.setOutlineThickness(2.5f);
+    gridBox.setOutlineColor(sf::Color(110, 72, 38));
+    target.draw(gridBox);
+
+    const auto& cards = allCards();
+    for (std::size_t i = 0; i < cards.size(); ++i) {
+        const sf::FloatRect pr = packetRect(i);
+        const bool sel = static_cast<int>(i) == selected_;
+        const bool hov = pr.contains(mp);
+        const bool isUnl = unlocked ? isCardUnlocked(*unlocked, cards[i].id) : false;
+        const float flashA =
+            (purchaseFlash_ > 0.f && static_cast<int>(i) == purchaseFlashIdx_) ? (purchaseFlash_ / 0.6f) : 0.f;
+        drawSeedPacket(target, font, pr, cards[i], animTime_, sel, hov, unlocked != nullptr, isUnl, flashA);
     }
 
-    ui::drawText(target, font, feedback_, 15, {w / 2.f, o.y + 442.f}, feedbackColor_, ui::Align::Center, true);
+    ui::drawText(target, font, feedback_, 15, {o.x + 305.f, o.y + 612.f}, feedbackColor_, ui::Align::Center, true);
+    const std::string help =
+        (mode_ == Mode::Shop)
+            ? (vsAI_ ? "Flechas/WASD elegir | ESPACIO/ENTER desbloquear | T/ESC cerrar"
+                     : "Flechas/WASD elegir | ESPACIO (J1) / ENTER (J2) | TAB alumno | T/ESC cerrar")
+            : "Flechas/WASD o clic para ver cada poder   |   ESC volver";
+    ui::drawText(target, font, help, 12, {o.x + 305.f, o.y + 648.f}, sf::Color(220, 215, 195), ui::Align::Center);
 
-    const sf::FloatRect rerollR = rerollButtonRect();
-    const std::string rerollLabel = freeRerollLeft_ ? "[R] Cambiar Cartas (Gratis)" : "[R] Cambiar Cartas (1 mon.)";
-    ui::drawButton(target, font, rerollR, rerollLabel, 15, false, rerollR.contains(mp), sf::Color(115, 200, 255));
+    // Panel de detalle (derecha)
+    const CardDef& cur = cards[static_cast<std::size_t>(selected_)];
+    const float x0 = o.x + 600.f;
 
-    const sf::FloatRect playR = playButtonRect();
-    const bool playSelected = cursors_[0] == 4 || (!vsAI_ && cursors_[1] == 4);
-    const std::string playLabel = midRound_ ? "Volver a la Partida" : "Jugar Ronda!";
-    ui::drawButton(target, font, playR, playLabel, 18, playSelected, playR.contains(mp), cfg::kDorado);
-
-    if (cursors_[0] == 4) drawBadge(target, font, {playR.left + 8.f, playR.top - 10.f}, "J1", cfg::kAlumno1);
-    if (!vsAI_ && cursors_[1] == 4) {
-        drawBadge(target, font, {playR.left + playR.width - 36.f, playR.top - 10.f}, "J2",
-                  sf::Color(60, 120, 210));
+    // Vitrina estilo césped/tablero
+    constexpr int kTileCols = 8;
+    constexpr int kTileRows = 4;
+    constexpr float kCellW = 58.f;
+    constexpr float kCellH = 60.f;
+    sf::RectangleShape cell({kCellW, kCellH});
+    for (int ry = 0; ry < kTileRows; ++ry) {
+        for (int cx = 0; cx < kTileCols; ++cx) {
+            cell.setPosition(x0 + static_cast<float>(cx) * kCellW, o.y + 90.f + static_cast<float>(ry) * kCellH);
+            cell.setFillColor(((cx + ry) % 2 == 0) ? cfg::kPisoA : cfg::kPisoB);
+            target.draw(cell);
+        }
     }
+    sf::RectangleShape showcaseFrame({464.f, 240.f});
+    showcaseFrame.setPosition(x0, o.y + 90.f);
+    showcaseFrame.setFillColor(sf::Color::Transparent);
+    showcaseFrame.setOutlineThickness(4.f);
+    showcaseFrame.setOutlineColor(cfg::kDorado);
+    target.draw(showcaseFrame);
 
-    if (vsAI_) {
-        ui::drawText(target, font, "A/D o Flechas elegir  ESPACIO/ENTER comprar  |  R cambiar  |  C jugar", 13,
-                     {w / 2.f, o.y + 550.f}, sf::Color(215, 205, 210), ui::Align::Center);
+    sf::CircleShape shadow(40.f);
+    shadow.setOrigin(40.f, 40.f);
+    shadow.setScale(1.2f, 0.4f);
+    shadow.setPosition(x0 + 232.f, o.y + 275.f);
+    shadow.setFillColor(sf::Color(0, 0, 0, 95));
+    target.draw(shadow);
+
+    drawCardArtwork(target, cur.id, {x0 + 232.f, o.y + 212.f + std::sin(animTime_ * 2.f) * 4.f}, 2.1f, animTime_);
+
+    // Placa del nombre
+    sf::RectangleShape namePlate({464.f, 46.f});
+    namePlate.setPosition(x0, o.y + 340.f);
+    namePlate.setFillColor(sf::Color(96, 58, 32));
+    namePlate.setOutlineThickness(2.f);
+    namePlate.setOutlineColor(cfg::kDorado);
+    target.draw(namePlate);
+    ui::drawText(target, font, cur.name, 24, {x0 + 232.f, o.y + 348.f}, cfg::kDorado, ui::Align::Center, true);
+
+    // Pergamino de descripción
+    sf::RectangleShape scroll({464.f, 200.f});
+    scroll.setPosition(x0, o.y + 394.f);
+    scroll.setFillColor(sf::Color(238, 226, 196));
+    scroll.setOutlineThickness(2.f);
+    scroll.setOutlineColor(sf::Color(110, 72, 38));
+    target.draw(scroll);
+
+    ui::drawWrappedText(target, font, cur.longDesc, 16, {x0 + 18.f, o.y + 408.f, 428.f, 140.f},
+                        sf::Color(62, 40, 24), ui::Align::Left, 5.f);
+
+    const std::string costStr =
+        cur.basic ? "Costo: gratis"
+                  : ("Costo: " + std::to_string(cur.cost) + (cur.cost == 1 ? " moneda" : " monedas"));
+    ui::drawText(target, font, costStr, 15, {x0 + 18.f, o.y + 562.f}, sf::Color(170, 40, 30), ui::Align::Left, true);
+    ui::drawText(target, font, "Rareza: " + cur.rarity, 15, {x0 + 446.f, o.y + 562.f}, sf::Color(86, 54, 30),
+                 ui::Align::Right, true);
+
+    // Zona de acción bajo el pergamino
+    if (mode_ == Mode::Shop) {
+        const sf::FloatRect actR = actionButtonRect();
+        const bool alreadyUnl = unlocked ? isCardUnlocked(*unlocked, cur.id) : false;
+        std::string btnLabel = "Desbloquear (" + std::to_string(cur.cost) + " mon.)";
+        sf::Color btnAccent = cfg::kDorado;
+        if (cur.basic) {
+            btnLabel = "Poder basico";
+            btnAccent = sf::Color(150, 175, 205);
+        } else if (alreadyUnl) {
+            btnLabel = "Ya desbloqueada";
+            btnAccent = sf::Color(130, 220, 150);
+        }
+        const bool canClick = !cur.basic && !alreadyUnl;
+        ui::drawButton(target, font, actR, btnLabel, 17, false, canClick && actR.contains(mp), btnAccent);
     } else {
-        ui::drawText(target, font, "J1: A/D + ESPACIO   |   J2: Flechas + ENTER   |   TAB cambiar alumno mouse", 13,
-                     {w / 2.f, o.y + 550.f}, sf::Color(215, 205, 210), ui::Align::Center);
+        const std::string infoLine =
+            cur.basic ? "Aparece siempre en los libros" : "Desbloqueala en partida con [T]";
+        ui::drawText(target, font, infoLine, 16, {x0 + 232.f, o.y + 622.f}, cfg::kDorado, ui::Align::Center, true);
     }
-    ui::drawText(target, font, "Nota: las cartas activan sus bonificadores para que aparezcan al romper libros.", 13,
-                 {w / 2.f, o.y + 576.f}, sf::Color(175, 220, 245), ui::Align::Center);
+
+    // Barra inferior: pestañas de monedas (en tienda) + botón cerrar
+    if (mode_ == Mode::Shop && loadouts) {
+        const int tabCount = vsAI_ ? 1 : 2;
+        for (int p = 0; p < tabCount; ++p) {
+            const sf::FloatRect tr = playerTabRect(p, vsAI_);
+            const bool isActive = (activeBuyer_ == p);
+            const sf::Color pCol = (p == 0) ? cfg::kAlumno1 : cfg::kAlumno2;
+
+            sf::RectangleShape tab({tr.width, tr.height});
+            tab.setPosition(tr.left, tr.top);
+            tab.setFillColor(isActive ? sf::Color(92, 46, 36) : sf::Color(52, 32, 22));
+            tab.setOutlineThickness((isActive || tr.contains(mp)) ? 3.f : 1.5f);
+            tab.setOutlineColor(isActive ? cfg::kDorado : pCol);
+            target.draw(tab);
+
+            const std::string pLabel =
+                "Alumno " + std::to_string(p + 1) + (!vsAI_ && isActive ? " *" : "");
+            ui::drawText(target, font, pLabel, 16, {tr.left + 14.f, tr.top + 16.f}, pCol, ui::Align::Left, true);
+
+            ui::drawCoinIcon(target, font, {tr.left + tr.width - 72.f, tr.top + 27.f}, 11.f, animTime_, 1);
+            ui::drawText(target, font, std::to_string((*loadouts)[static_cast<std::size_t>(p)].coins), 18,
+                         {tr.left + tr.width - 52.f, tr.top + 15.f}, cfg::kDorado, ui::Align::Left, true);
+        }
+    }
+
+    const sf::FloatRect closeR = closeButtonRect();
+    const std::string closeLabel = (mode_ == Mode::Shop) ? "Cerrar [T]" : "Volver al Menu";
+    ui::drawButton(target, font, closeR, closeLabel, 17, false, closeR.contains(mp), cfg::kDorado);
 }
 
 }  // namespace bm

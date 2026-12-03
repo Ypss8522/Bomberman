@@ -14,6 +14,7 @@ PlayState::PlayState(Game& game, bool vsAI)
     : State(game),
       scoreboard_(bus_),
       feed_(bus_),
+      fx_(bus_),
       input1_(InputHandler::wasd()),
       input2_(InputHandler::arrows()),
       vsAI_(vsAI) {
@@ -28,6 +29,7 @@ void PlayState::startRound() {
     endTimer_ = -1.f;
     roundWinner_ = -1;
     bot_.reset();
+    fx_.clear();
 
     const std::string p2Name = vsAI_ ? "IA UNSA" : "Alumno 2";
     const std::vector<PlayerSpec> specs = {
@@ -59,15 +61,7 @@ void PlayState::awardRoundCoins(int winnerId) {
 
 void PlayState::handleEvent(const sf::Event& e) {
     if (shop_.isOpen()) {
-        if (e.type == sf::Event::KeyPressed && e.key.code == sf::Keyboard::Escape) {
-            if (shop_.isMidRound()) {
-                shop_.close();
-            } else {
-                game_.changeState<MenuState>();
-            }
-            return;
-        }
-        shop_.handleEvent(e, loadouts_, unlocked_, world_.get(), bus_);
+        shop_.handleEvent(e, &loadouts_, &unlocked_, world_.get(), &bus_);
         return;
     }
 
@@ -85,7 +79,7 @@ void PlayState::handleEvent(const sf::Event& e) {
     }
     if (e.key.code == sf::Keyboard::T && endTimer_ < 0.f) {
         syncCoinsFromWorld();
-        shop_.open(true, vsAI_, unlocked_, "Tienda de Cartas (Pausa) — Desbloquea bonificadores en libros");
+        shop_.open(AlmanacView::Mode::Shop, vsAI_);
         return;
     }
     if (paused_) return;
@@ -123,6 +117,7 @@ void PlayState::update(float dt) {
     }
 
     world_->update(dt);
+    fx_.update(dt);
     feed_.update(dt);
 
     if (endTimer_ < 0.f) {
@@ -144,20 +139,17 @@ void PlayState::update(float dt) {
             }
         }
         startRound();
-        const std::string sub = "Ronda " + std::to_string(round_) + " — Ganador anterior +" +
-                                std::to_string(cfg::kWinRoundCoins) + " mon., rival +" +
-                                std::to_string(cfg::kLoseRoundCoins) + " mon.";
-        shop_.open(false, vsAI_, unlocked_, sub);
     }
 }
 
 void PlayState::draw(sf::RenderTarget& t) {
     world_->draw(t);
+    fx_.draw(t, game_.resources().font());
     feed_.draw(t, game_.resources().font(), static_cast<float>(cfg::kWindowH) - 10.f);
     drawHud(t);
 
     if (shop_.isOpen()) {
-        shop_.draw(t, game_.resources().font(), loadouts_, unlocked_, game_.mousePos());
+        shop_.draw(t, game_.resources().font(), &loadouts_, &unlocked_, game_.mousePos());
         return;
     }
 
@@ -178,7 +170,7 @@ void PlayState::draw(sf::RenderTarget& t) {
         std::string title = "Empate";
         if (roundWinner_ == 0) title = "Ronda para Alumno 1";
         else if (roundWinner_ == 1) title = vsAI_ ? "Ronda para la IA UNSA" : "Ronda para Alumno 2";
-        drawBanner(t, title, "Abriendo tienda de desbloqueos...");
+        drawBanner(t, title, "Siguiente ronda en un momento...");
     }
 }
 
@@ -206,6 +198,17 @@ void PlayState::drawPlayerPanel(sf::RenderTarget& t, int id, float x, ui::Align 
     if (!p) return;
     const sf::Font* font = game_.resources().font();
 
+    if (fx_.hudFlash(id) > 0.f) {
+        const float a = std::clamp(fx_.hudFlash(id) / 0.8f, 0.f, 1.f);
+        const sf::Color fc = fx_.hudFlashColor(id);
+        sf::RectangleShape flash({340.f, static_cast<float>(cfg::kHudHeight - 8)});
+        flash.setPosition(align == ui::Align::Left ? (x - 10.f) : (x - 330.f), 4.f);
+        flash.setFillColor(sf::Color(fc.r, fc.g, fc.b, static_cast<sf::Uint8>(90.f * a)));
+        flash.setOutlineThickness(2.f);
+        flash.setOutlineColor(sf::Color(fc.r, fc.g, fc.b, static_cast<sf::Uint8>(255.f * a)));
+        t.draw(flash);
+    }
+
     const sf::Color color = id == 0 ? cfg::kAlumno1 : cfg::kAlumno2;
     const std::string name = p->isAlive() ? p->name() : p->name() + " (fuera)";
     ui::drawText(t, font, name, 18, {x, 5.f}, p->isAlive() ? color : sf::Color(150, 140, 140), align, true);
@@ -232,6 +235,7 @@ void PlayState::drawPlayerPanel(sf::RenderTarget& t, int id, float x, ui::Align 
     }
 
     std::string perks;
+    if (p->hasKick()) perks += "[Patada] ";
     if (p->hasClockBomb()) perks += (id == 0 ? "[Reloj:E] " : "[Reloj] ");
     if (p->hasHomingBomb()) perks += "[Sabueso] ";
     if (p->hasPiercingFlame()) perks += "[Perforante] ";

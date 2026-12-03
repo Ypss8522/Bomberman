@@ -18,7 +18,10 @@ struct UnlockedBonuses {
     bool turboShield{false};
 };
 
-enum class PowerUpIcon { Cross, Arrow, Bomb, Ring, Clock, Radar, Bolt, Ghost, DoubleBomb, TurboShield };
+enum class PowerUpIcon { Cross, Arrow, Bomb, Ring, Boot, Clock, Radar, Bolt, Ghost, DoubleBomb, TurboShield };
+
+// Dibuja el ícono vectorial de un power-up centrado en `c` con escala `k`.
+void drawPowerUpIcon(sf::RenderTarget& target, PowerUpIcon icon, sf::Vector2f c, float k);
 
 // PATRÓN STRATEGY: cada power-up es una estrategia intercambiable que sabe "aplicarse" a un jugador.
 // Para añadir uno nuevo basta una subclase + registrarla en PowerUpFactory.
@@ -37,6 +40,7 @@ enum class PowerUpType {
     Speed,
     ExtraBomb,
     Shield,
+    Kick,
     ClockBomb,
     HomingBomb,
     PiercingFlame,

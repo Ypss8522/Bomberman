@@ -307,9 +307,12 @@ void World::collectPowerUps() {
         if (!pl->isAlive()) continue;
         for (auto& pu : powerUps_) {
             if (pu->isExpired() || pu->tile() != pl->tile()) continue;
+            const sf::Color c = pu->effect().color();
             pu->effect().apply(*pl);  // STRATEGY en acción
+            pl->flashPickup(c);
             pu->expire();
-            bus_.publish(PowerUpCollected{pl->id(), pu->effect().name()});
+            bus_.publish(PowerUpCollected{pl->id(), pu->effect().name(), pu->tile(), c.r, c.g, c.b,
+                                          pu->effect().isRare()});
         }
     }
 }
@@ -321,7 +324,7 @@ void World::collectCoins() {
             if (c->isExpired() || c->tile() != pl->tile()) continue;
             pl->addCoins(c->value());
             c->expire();
-            bus_.publish(CoinCollected{pl->id(), c->value()});
+            bus_.publish(CoinCollected{pl->id(), c->value(), c->tile()});
         }
     }
 }

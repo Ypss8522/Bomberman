@@ -19,6 +19,7 @@ void Player::update(float dt, World& world) {
 
     animTime_ += dt;
     shieldTime_ = std::max(0.f, shieldTime_ - dt);
+    pickupFlash_ = std::max(0.f, pickupFlash_ - dt);
 
     // progress_ hace de "enfriamiento": no se puede dar otro paso hasta llegar a la casilla.
     progress_ = std::min(1.f, progress_ + dt * stats_.speed);
@@ -28,7 +29,7 @@ void Player::update(float dt, World& world) {
     const Point next = tile_ + toVector(desired_);
 
     if (Bomb* bomb = world.bombAt(next)) {
-        bomb->kick(desired_, world);  // ¡empujar la bomba!
+        if (canKick_) bomb->kick(desired_, world);  // ¡empujar la bomba solo si tienes Patada!
         return;
     }
     if (world.canWalkFor(next, *this)) stepTo(next);
@@ -40,7 +41,9 @@ void Player::draw(sf::RenderTarget& target) const {
 
 void Player::drawAt(sf::RenderTarget& target, sf::Vector2f c, float scale) const {
     // Escala ampliada (1.18x) para que los personajes luzcan más anchos y detallados en el tablero.
-    const float k = scale * 1.18f * static_cast<float>(cfg::kTile) / 48.f;
+    const float pop =
+        (pickupFlash_ > 0.f) ? (1.f + 0.12f * std::sin((1.f - pickupFlash_ / 0.6f) * 3.14159f)) : 1.f;
+    const float k = scale * 1.18f * pop * static_cast<float>(cfg::kTile) / 48.f;
     const bool moving = progress_ < 1.f;
     const float stride = moving ? std::sin(animTime_ * 14.f) : 0.f;
     const float bob = moving ? std::abs(stride) * 1.8f * k : std::sin(animTime_ * 3.f) * 0.6f * k;
@@ -65,6 +68,21 @@ void Player::drawAt(sf::RenderTarget& target, sf::Vector2f c, float scale) const
         aura.setOutlineThickness(2.f * k);
         aura.setOutlineColor(sf::Color(90, 245, 210, 155));
         target.draw(aura);
+    }
+
+    // Destello expansivo al recoger un poder
+    if (pickupFlash_ > 0.f) {
+        const float t = std::clamp(pickupFlash_ / 0.6f, 0.f, 1.f);
+        const float rad = (20.f + (1.f - t) * 22.f) * k;
+        sf::CircleShape ring(rad);
+        ring.setOrigin(rad, rad);
+        ring.setPosition(c);
+        ring.setFillColor(
+            sf::Color(pickupColor_.r, pickupColor_.g, pickupColor_.b, static_cast<sf::Uint8>(70.f * t)));
+        ring.setOutlineThickness(2.4f * k);
+        ring.setOutlineColor(
+            sf::Color(pickupColor_.r, pickupColor_.g, pickupColor_.b, static_cast<sf::Uint8>(230.f * t)));
+        target.draw(ring);
     }
 
     // Sombra en el piso

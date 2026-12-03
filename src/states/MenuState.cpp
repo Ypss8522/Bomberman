@@ -2,7 +2,6 @@
 #include <cmath>
 #include "app/Game.hpp"
 #include "core/Config.hpp"
-#include "game/ShopCard.hpp"
 #include "states/PlayState.hpp"
 #include "ui/Ui.hpp"
 
@@ -16,17 +15,11 @@ const char* mainButtonLabel(int idx) {
     switch (idx) {
         case 0: return "Jugar vs IA (1 Jugador)";
         case 1: return "Jugar 2 Jugadores (Local)";
-        case 2: return "Catalogo de Cartas y Mejoras";
+        case 2: return "Almanaque de Cartas y Poderes";
         case 3: return "Controles y Reglas";
         case 4: return "Salir";
         default: return "";
     }
-}
-
-sf::FloatRect catalogNavRect(bool right) {
-    const float cx = static_cast<float>(cfg::kWindowW) * 0.5f;
-    return right ? sf::FloatRect{cx + 347.f, 326.f, 58.f, 68.f}
-                 : sf::FloatRect{cx - 405.f, 326.f, 58.f, 68.f};
 }
 
 }  // namespace
@@ -58,6 +51,7 @@ void MenuState::activateMainOption(int idx) {
             game_.changeState<PlayState>(false);
             break;
         case 2:
+            almanac_.open(AlmanacView::Mode::Catalog, false);
             view_ = View::Catalog;
             break;
         case 3:
@@ -72,6 +66,12 @@ void MenuState::activateMainOption(int idx) {
 }
 
 void MenuState::handleEvent(const sf::Event& e) {
+    if (view_ == View::Catalog) {
+        almanac_.handleEvent(e, nullptr, nullptr, nullptr, nullptr);
+        if (!almanac_.isOpen()) view_ = View::Main;
+        return;
+    }
+
     if (e.type == sf::Event::MouseButtonPressed && e.mouseButton.button == sf::Mouse::Left) {
         const sf::Vector2f mp(static_cast<float>(e.mouseButton.x), static_cast<float>(e.mouseButton.y));
         if (view_ == View::Main) {
@@ -82,22 +82,8 @@ void MenuState::handleEvent(const sf::Event& e) {
                     return;
                 }
             }
-        } else {
-            if (backButtonRect().contains(mp)) {
-                view_ = View::Main;
-                return;
-            }
-            if (view_ == View::Catalog) {
-                const int n = static_cast<int>(allCards().size());
-                if (catalogNavRect(false).contains(mp)) {
-                    catalogIndex_ = (catalogIndex_ + n - 1) % n;
-                    return;
-                }
-                if (catalogNavRect(true).contains(mp)) {
-                    catalogIndex_ = (catalogIndex_ + 1) % n;
-                    return;
-                }
-            }
+        } else if (backButtonRect().contains(mp)) {
+            view_ = View::Main;
         }
         return;
     }
@@ -123,19 +109,6 @@ void MenuState::handleEvent(const sf::Event& e) {
                 break;
             default:
                 break;
-        }
-        return;
-    }
-
-    if (view_ == View::Catalog) {
-        const int n = static_cast<int>(allCards().size());
-        if (e.key.code == sf::Keyboard::Left || e.key.code == sf::Keyboard::A) {
-            catalogIndex_ = (catalogIndex_ + n - 1) % n;
-        } else if (e.key.code == sf::Keyboard::Right || e.key.code == sf::Keyboard::D) {
-            catalogIndex_ = (catalogIndex_ + 1) % n;
-        } else if (e.key.code == sf::Keyboard::Escape || e.key.code == sf::Keyboard::Return ||
-                   e.key.code == sf::Keyboard::Space) {
-            view_ = View::Main;
         }
         return;
     }
@@ -222,56 +195,6 @@ void MenuState::drawMainView(sf::RenderTarget& t) const {
                  {cx, 780.f}, sf::Color(195, 185, 190), ui::Align::Center);
 }
 
-void MenuState::drawCatalogView(sf::RenderTarget& t) const {
-    const sf::Font* font = game_.resources().font();
-    const float cx = static_cast<float>(cfg::kWindowW) * 0.5f;
-    const sf::Vector2i mpRaw = game_.mousePos();
-    const sf::Vector2f mp(static_cast<float>(mpRaw.x), static_cast<float>(mpRaw.y));
-    const auto& cards = allCards();
-    const CardDef& card = cards[static_cast<std::size_t>(catalogIndex_)];
-
-    ui::drawText(t, font, "CATALOGO DE CARTAS Y BONIFICADORES", 32, {cx, 54.f}, cfg::kDorado, ui::Align::Center,
-                 true);
-    ui::drawText(t, font,
-                 "Junta monedas en la partida y compra cartas [T] para que estos bonificadores caigan de los libros.",
-                 15, {cx, 98.f}, cfg::kBlanco, ui::Align::Center);
-
-    const sf::FloatRect cardR{cx - 315.f, 170.f, 240.f, 380.f};
-    drawCardWidget(t, font, cardR, card, time_, false, false, true, false, false, true);
-
-    sf::RectangleShape detail({380.f, 380.f});
-    detail.setPosition(cx - 45.f, 170.f);
-    detail.setFillColor(sf::Color(36, 19, 30, 240));
-    detail.setOutlineThickness(2.f);
-    detail.setOutlineColor(card.accent);
-    t.draw(detail);
-
-    ui::drawText(t, font, card.name, 28, {cx - 20.f, 192.f}, card.accent, ui::Align::Left, true);
-    ui::drawText(t, font, "Rareza: " + card.rarity, 15, {cx - 20.f, 232.f}, cfg::kDorado, ui::Align::Left, true);
-    ui::drawCoinIcon(t, font, {cx - 8.f, 274.f}, 12.f, time_, 1);
-    ui::drawText(t, font, "Costo para desbloquear: " + std::to_string(card.cost) + " mon.", 16,
-                 {cx + 14.f, 262.f}, cfg::kBlanco, ui::Align::Left, true);
-
-    ui::drawWrappedText(t, font, card.longDesc, 17, {cx - 20.f, 310.f, 330.f, 175.f}, cfg::kBlanco, ui::Align::Left,
-                        6.f);
-
-    ui::drawWrappedText(t, font,
-                        "Nota: ninguna carta se equipa al inicio; desbloquean bonificadores en los libros destruidos.",
-                        14, {cx - 20.f, 476.f, 330.f, 55.f}, sf::Color(165, 225, 255), ui::Align::Left, 4.f);
-
-    const sf::FloatRect leftR = catalogNavRect(false);
-    const sf::FloatRect rightR = catalogNavRect(true);
-    ui::drawButton(t, font, leftR, "<", 24, false, leftR.contains(mp), cfg::kDorado);
-    ui::drawButton(t, font, rightR, ">", 24, false, rightR.contains(mp), cfg::kDorado);
-
-    const std::string counter =
-        "Carta " + std::to_string(catalogIndex_ + 1) + " de " + std::to_string(cards.size()) + "  (Izq / Der)";
-    ui::drawText(t, font, counter, 16, {cx, 594.f}, cfg::kDorado, ui::Align::Center, true);
-
-    const sf::FloatRect backR = backButtonRect();
-    ui::drawButton(t, font, backR, "Volver al Menu", 18, true, backR.contains(mp), cfg::kDorado);
-}
-
 void MenuState::drawControlsView(sf::RenderTarget& t) const {
     const sf::Font* font = game_.resources().font();
     const float cx = static_cast<float>(cfg::kWindowW) * 0.5f;
@@ -317,15 +240,15 @@ void MenuState::drawControlsView(sf::RenderTarget& t) const {
 
     ui::drawText(t, font, "ECONOMIA, TIENDA Y MECANICAS", 20, {cx, 418.f}, cfg::kDorado, ui::Align::Center, true);
     const std::string lines[] = {
-        "- Cada ronda comienza tras el conteo 3, 2, 1; rompes libros para ganar monedas y mejoras.",
-        "- Las cartas de la tienda [T] desbloquean nuevos bonificadores para que caigan de los libros.",
+        "- Cada ronda comienza tras el conteo 3, 2, 1; rompe libros para ganar monedas y poderes (Patada = empujar bombas).",
+        "- Pulsa [T] para abrir el Almanaque-Tienda; no aparece entre rondas.",
         "- Al terminar cada ronda: ganador +3 monedas, rival +2 monedas (gana el mejor de 5).",
         "- La IA UNSA persigue al Jugador 1, abre camino con bombas y esquiva explosiones.",
         "- F11 = pantalla completa / ventana  |  P = pausa  |  ESC = volver al menu.",
     };
     float ly = 460.f;
     for (const std::string& l : lines) {
-        ui::drawText(t, font, l, 16, {cx - 380.f, ly}, cfg::kBlanco, ui::Align::Left);
+        ui::drawText(t, font, l, 15, {cx - 385.f, ly}, cfg::kBlanco, ui::Align::Left);
         ly += 35.f;
     }
 
@@ -336,9 +259,15 @@ void MenuState::drawControlsView(sf::RenderTarget& t) const {
 void MenuState::draw(sf::RenderTarget& t) {
     drawBackground(t);
     switch (view_) {
-        case View::Main:     drawMainView(t); break;
-        case View::Catalog:  drawCatalogView(t); break;
-        case View::Controls: drawControlsView(t); break;
+        case View::Main:
+            drawMainView(t);
+            break;
+        case View::Catalog:
+            almanac_.draw(t, game_.resources().font(), nullptr, nullptr, game_.mousePos());
+            break;
+        case View::Controls:
+            drawControlsView(t);
+            break;
     }
 }
 

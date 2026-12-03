@@ -17,7 +17,12 @@ enum class CardId {
     PiercingFlame,
     GhostStep,
     DoublePowder,
-    TurboShield
+    TurboShield,
+    Range,
+    Speed,
+    ExtraBomb,
+    Shield,
+    Kick
 };
 
 struct CardDef {
@@ -28,65 +33,53 @@ struct CardDef {
     sf::Color accent;
     std::string shortDesc;
     std::string longDesc;
+    bool basic;
 };
 
-// Catálogo maestro de cartas: al comprarlas, desbloquean el bonificador para que salga al destruir libros.
+// Catálogo maestro de cartas y poderes básicos (11 entradas en total).
 const std::vector<CardDef>& allCards();
 const CardDef& cardInfo(CardId id);
 
 bool isCardUnlocked(const UnlockedBonuses& unlocked, CardId id);
 void unlockCard(UnlockedBonuses& unlocked, CardId id);
 
-// Ilustración vectorial animada para cada carta (usada en la tienda y en el catálogo del menú).
+// Ilustración vectorial animada para cada carta o poder básico.
 void drawCardArtwork(sf::RenderTarget& target, CardId id, sf::Vector2f center, float scale, float animTime);
 
-// Dibuja una carta completa estilo coleccionable en `rect`.
-void drawCardWidget(sf::RenderTarget& target, const sf::Font* font, sf::FloatRect rect, const CardDef& card,
-                    float animTime, bool focusP1, bool focusP2, bool hovered, bool purchased,
-                    bool alreadyUnlocked, bool canAfford, int purchasedBy = -1);
-
-// Tienda interactiva de 4 cartas donde se compran desbloqueos de bonificadores con monedas.
-class CardShopOverlay {
+// Almanaque estilo PvZ1 reutilizado tanto para el Catálogo del menú como para la Tienda en partida.
+class AlmanacView {
 public:
-    void open(bool midRound, bool vsAI, const UnlockedBonuses& unlocked, const std::string& headerTitle);
+    enum class Mode { Catalog, Shop };
+
+    void open(Mode mode, bool vsAI);
     void close() { open_ = false; }
     bool isOpen() const { return open_; }
-    bool isMidRound() const { return midRound_; }
 
-    void handleEvent(const sf::Event& event, std::array<PlayerLoadout, 2>& loadouts,
-                       UnlockedBonuses& unlocked, World* world, EventBus& bus);
-    void update(float dt) { animTime_ += dt; }
-    void draw(sf::RenderTarget& target, const sf::Font* font, const std::array<PlayerLoadout, 2>& loadouts,
-              const UnlockedBonuses& unlocked, sf::Vector2i mousePos) const;
+    void handleEvent(const sf::Event& event, std::array<PlayerLoadout, 2>* loadouts,
+                       UnlockedBonuses* unlocked, World* world, EventBus* bus);
+    void update(float dt);
+    void draw(sf::RenderTarget& target, const sf::Font* font, const std::array<PlayerLoadout, 2>* loadouts,
+              const UnlockedBonuses* unlocked, sf::Vector2i mousePos) const;
 
 private:
-    struct OfferSlot {
-        CardId id{CardId::ClockBomb};
-        int purchasedBy{-1};  // -1 = disponible, 0 = Alumno 1, 1 = Alumno 2
-    };
+    void tryBuy(int buyer, std::array<PlayerLoadout, 2>* loadouts, UnlockedBonuses* unlocked, World* world,
+                EventBus* bus);
 
-    void dealCards(const UnlockedBonuses& unlocked);
-    bool tryBuySlot(int playerIdx, std::size_t slotIdx, std::array<PlayerLoadout, 2>& loadouts,
-                    UnlockedBonuses& unlocked, World* world, EventBus& bus);
-    void tryReroll(int playerIdx, std::array<PlayerLoadout, 2>& loadouts,
-                   const UnlockedBonuses& unlocked, World* world);
-
+    static sf::FloatRect packetRect(std::size_t idx);
+    static sf::FloatRect actionButtonRect();
+    static sf::FloatRect closeButtonRect();
     static sf::FloatRect playerTabRect(int playerIdx, bool vsAI);
-    static sf::FloatRect cardRect(std::size_t idx);
-    static sf::FloatRect rerollButtonRect();
-    static sf::FloatRect playButtonRect();
 
     bool open_{false};
-    bool midRound_{false};
+    Mode mode_{Mode::Catalog};
     bool vsAI_{false};
-    std::string headerTitle_;
-    std::array<OfferSlot, 4> slots_{};
-    std::array<int, 2> cursors_{0, 1};  // 0..3 = cartas, 4 = botón ¡Jugar!
-    int activeMouseBuyer_{0};
-    bool freeRerollLeft_{true};
+    int selected_{0};
+    int activeBuyer_{0};
     std::string feedback_;
     sf::Color feedbackColor_{cfg::kDorado};
     float animTime_{0.f};
+    float purchaseFlash_{0.f};
+    int purchaseFlashIdx_{-1};
 };
 
 }  // namespace bm

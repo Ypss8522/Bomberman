@@ -1,4 +1,5 @@
 #include "game/Player.hpp"
+#include <algorithm>
 #include <cmath>
 #include <SFML/Graphics.hpp>
 #include "game/Bomb.hpp"
@@ -8,6 +9,21 @@ namespace bm {
 
 Player::Player(int id, std::string name, Point spawn, sf::Color shirt)
     : Entity(spawn), id_(id), name_(std::move(name)), shirt_(shirt) {}
+
+void Player::applyLoadout(const PlayerLoadout& loadout, bool resetStats) {
+    coins_ = loadout.coins;
+    if (resetStats) {
+        stats_.maxBombs = std::min(1 + loadout.bonusBombs, cfg::kMaxBombs);
+        stats_.range = std::min(cfg::kBaseRange + loadout.bonusRange, cfg::kMaxRange);
+        stats_.speed = std::min(cfg::kBaseSpeed + static_cast<float>(loadout.bonusSpeed) * cfg::kSpeedStep,
+                                cfg::kMaxSpeed);
+    }
+    if (loadout.startShield > 0.f) grantShield(loadout.startShield);
+    if (loadout.clockBomb) clockBomb_ = true;
+    if (loadout.homingBomb) homingBomb_ = true;
+    if (loadout.piercingFlame) piercingFlame_ = true;
+    if (loadout.ghostStep) ghostStep_ = true;
+}
 
 void Player::update(float dt, World& world) {
     if (!alive_) return;
@@ -26,7 +42,7 @@ void Player::update(float dt, World& world) {
         bomb->kick(desired_, world);  // ¡empujar la bomba!
         return;
     }
-    if (world.canWalk(next)) stepTo(next);
+    if (world.canWalkFor(next, *this)) stepTo(next);
 }
 
 void Player::draw(sf::RenderTarget& target) const {
@@ -40,6 +56,18 @@ void Player::drawAt(sf::RenderTarget& target, sf::Vector2f c, float scale) const
 
     const sf::Color outline(30, 20, 25);
     const Point f = toVector(facing_);
+
+    // aura espectral cuando tiene Capa Fantasma
+    if (ghostStep_) {
+        const float wave = 21.f + 2.f * std::sin(animTime_ * 6.f);
+        sf::CircleShape aura(wave * k);
+        aura.setOrigin(wave * k, wave * k);
+        aura.setPosition(c);
+        aura.setFillColor(sf::Color(70, 235, 195, 36));
+        aura.setOutlineThickness(1.8f * k);
+        aura.setOutlineColor(sf::Color(90, 245, 210, 145));
+        target.draw(aura);
+    }
 
     // sombra
     sf::CircleShape shadow(14.f * k);

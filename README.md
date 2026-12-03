@@ -8,12 +8,18 @@ Los personajes son alumnos, el tablero usa los colores de la UNSA (guinda y dora
 |---|---|---|
 | Mover | W A S D | Flechas |
 | Poner bomba | ESPACIO | ENTER |
+| Detonar Bomba Reloj | E / Shift Izq | Shift Der / M |
 
-`P` pausa · `ESC` vuelve al menú · gana el **mejor de 3** rondas.
+`T` abre la tienda en partida · `P` pausa · `ESC` vuelve al menú · gana el **mejor de 5** (3 rondas).
 
 **Empujar bombas:** camina hacia una bomba y saldrá deslizándose hasta chocar con un muro, bloque, otra bomba o un jugador.
 
-**Power-ups** (salen al romper libros/bloques): Alcance +1, Velocidad +, Bomba extra y Escudo UNSA (6 s).
+**Monedas y Tienda de Cartas:** al romper bloques (libros) caen monedas (`+1` o `+2`) y mejoras; además recibes monedas al final de cada ronda (`+3` ganador, `+2` rival) para comprar cartas entre rondas o pulsando `T`:
+- **Bomba Reloj:** mecha de 6 s y detonación remota (`E` / `Shift Der`).
+- **Bomba Sabueso:** persigue sola al enemigo vivo más cercano por el mapa.
+- **Fuego Perforante:** llamas de plasma azul que atraviesan varios libros sin detenerse.
+- **Capa Fantasma:** permite caminar a través de bloques destructibles.
+- **Doble Pólvora** (`+1` bomba y `+1` alcance) y **Botas + Escudo UNSA** (`+velocidad` y 5 s de escudo).
 
 ## Cómo compilar y ejecutar en VS Code
 1. Instala en VS Code las extensiones **C/C++** y **CMake Tools**.

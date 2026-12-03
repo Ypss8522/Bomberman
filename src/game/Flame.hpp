@@ -9,8 +9,8 @@ namespace bm {
 // Una explosión: conjunto de casillas en llamas durante un tiempo corto.
 class Flame final : public Entity {
 public:
-    Flame(Point origin, std::vector<Point> tiles, float lifetime)
-        : Entity(origin), tiles_(std::move(tiles)), lifetime_(lifetime) {}
+    Flame(Point origin, std::vector<Point> tiles, float lifetime, bool piercing = false)
+        : Entity(origin), tiles_(std::move(tiles)), lifetime_(lifetime), piercing_(piercing) {}
 
     void update(float dt, World&) override {
         age_ += dt;
@@ -23,6 +23,7 @@ public:
 private:
     std::vector<Point> tiles_;
     float lifetime_;
+    bool piercing_;
     float age_{0.f};
 };
 

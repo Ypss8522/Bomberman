@@ -8,7 +8,7 @@ namespace bm {
 
 class Player;
 
-enum class PowerUpIcon { Cross, Arrow, Bomb, Ring };
+enum class PowerUpIcon { Cross, Arrow, Bomb, Ring, Clock, Radar, Bolt, Ghost };
 
 // PATRÓN STRATEGY: cada power-up es una estrategia intercambiable que sabe "aplicarse" a un jugador.
 // Para añadir uno nuevo basta una subclase + registrarla en PowerUpFactory.
@@ -19,9 +19,19 @@ public:
     virtual std::string name() const = 0;
     virtual sf::Color color() const = 0;
     virtual PowerUpIcon icon() const = 0;
+    virtual bool isRare() const { return false; }
 };
 
-enum class PowerUpType { Range, Speed, ExtraBomb, Shield };
+enum class PowerUpType {
+    Range,
+    Speed,
+    ExtraBomb,
+    Shield,
+    ClockBomb,
+    HomingBomb,
+    PiercingFlame,
+    GhostStep
+};
 
 // PATRÓN FACTORY: centraliza la creación de efectos (el resto del código no conoce las clases concretas).
 class PowerUpFactory {

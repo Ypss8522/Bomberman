@@ -1,14 +1,24 @@
 #include "ui/Ui.hpp"
+#include <algorithm>
 #include <cmath>
-#include "core/Config.hpp"
+#include <sstream>
+#include <vector>
 
 namespace bm::ui {
+
+namespace {
+
+sf::String toUtf8(const std::string& str) {
+    return sf::String::fromUtf8(str.begin(), str.end());
+}
+
+}  // namespace
 
 void drawText(sf::RenderTarget& target, const sf::Font* font, const std::string& str, unsigned size,
               sf::Vector2f pos, sf::Color color, Align align, bool bold) {
     if (!font) return;
 
-    sf::Text text(str, *font, size);
+    sf::Text text(toUtf8(str), *font, size);
     text.setFillColor(color);
     if (bold) text.setStyle(sf::Text::Bold);
 
@@ -19,6 +29,106 @@ void drawText(sf::RenderTarget& target, const sf::Font* font, const std::string&
 
     text.setPosition(std::round(x), std::round(pos.y));
     target.draw(text);
+}
+
+float drawWrappedText(sf::RenderTarget& target, const sf::Font* font, const std::string& str, unsigned size,
+                      sf::FloatRect area, sf::Color color, Align align, float lineSpacing) {
+    if (!font || str.empty()) return 0.f;
+
+    std::istringstream iss(str);
+    std::vector<std::string> words;
+    std::string word;
+    while (iss >> word) words.push_back(word);
+
+    std::vector<std::string> lines;
+    std::string current;
+    sf::Text probe("", *font, size);
+
+    for (const std::string& w : words) {
+        const std::string candidate = current.empty() ? w : (current + " " + w);
+        probe.setString(toUtf8(candidate));
+        if (!current.empty() && probe.getLocalBounds().width > area.width) {
+            lines.push_back(current);
+            current = w;
+        } else {
+            current = candidate;
+        }
+    }
+    if (!current.empty()) lines.push_back(current);
+
+    const float stepY = font->getLineSpacing(size) + lineSpacing;
+    float y = area.top;
+    for (const std::string& line : lines) {
+        float x = area.left;
+        if (align == Align::Center) x = area.left + area.width / 2.f;
+        else if (align == Align::Right) x = area.left + area.width;
+        drawText(target, font, line, size, {x, y}, color, align, false);
+        y += stepY;
+    }
+    return y - area.top;
+}
+
+void drawCoinIcon(sf::RenderTarget& target, const sf::Font* font, sf::Vector2f center, float radius,
+                  float animTime, int value) {
+    const float spin = animTime > 0.f ? (0.45f + 0.55f * std::abs(std::cos(animTime * 4.5f))) : 1.f;
+    const bool doubleCoin = value >= 2;
+
+    const sf::Color outerFill = doubleCoin ? sf::Color(60, 215, 175) : cfg::kDorado;
+    const sf::Color innerFill = doubleCoin ? sf::Color(235, 255, 245) : sf::Color(255, 224, 110);
+    const sf::Color rimColor  = doubleCoin ? sf::Color(20, 110, 90)  : sf::Color(150, 95, 15);
+
+    sf::CircleShape outer(radius);
+    outer.setOrigin(radius, radius);
+    outer.setScale(spin, 1.f);
+    outer.setPosition(center);
+    outer.setFillColor(outerFill);
+    outer.setOutlineThickness(std::max(1.5f, radius * 0.16f));
+    outer.setOutlineColor(rimColor);
+    target.draw(outer);
+
+    sf::CircleShape inner(radius * 0.66f);
+    inner.setOrigin(radius * 0.66f, radius * 0.66f);
+    inner.setScale(spin, 1.f);
+    inner.setPosition(center);
+    inner.setFillColor(innerFill);
+    target.draw(inner);
+
+    if (spin > 0.55f && font) {
+        const unsigned fsz = static_cast<unsigned>(std::max(9.f, radius * 1.15f));
+        const std::string sym = doubleCoin ? std::to_string(value) : "$";
+        drawText(target, font, sym, fsz, {center.x, center.y - static_cast<float>(fsz) * 0.62f}, rimColor,
+                 Align::Center, true);
+    }
+}
+
+void drawButton(sf::RenderTarget& target, const sf::Font* font, sf::FloatRect rect, const std::string& label,
+                unsigned fontSize, bool selected, bool hovered, sf::Color accent) {
+    const bool active = selected || hovered;
+
+    if (active) {
+        sf::RectangleShape glow({rect.width + 8.f, rect.height + 8.f});
+        glow.setPosition(rect.left - 4.f, rect.top - 4.f);
+        glow.setFillColor(sf::Color(accent.r, accent.g, accent.b, 45));
+        target.draw(glow);
+    }
+
+    sf::RectangleShape box({rect.width, rect.height});
+    box.setPosition(rect.left, rect.top);
+    box.setFillColor(active ? cfg::shade(cfg::kGuinda, 1.05f) : cfg::kGuindaOscuro);
+    box.setOutlineThickness(active ? 2.5f : 1.5f);
+    box.setOutlineColor(active ? accent : sf::Color(145, 95, 105));
+    target.draw(box);
+
+    if (selected) {
+        sf::RectangleShape bar({6.f, rect.height - 8.f});
+        bar.setPosition(rect.left + 4.f, rect.top + 4.f);
+        bar.setFillColor(accent);
+        target.draw(bar);
+    }
+
+    const sf::Vector2f textPos{rect.left + rect.width / 2.f,
+                               rect.top + (rect.height - static_cast<float>(fontSize) * 1.2f) / 2.f};
+    drawText(target, font, label, fontSize, textPos, active ? accent : cfg::kBlanco, Align::Center, active);
 }
 
 void drawLogo(sf::RenderTarget& target, const ResourceManager& res, sf::Vector2f center, float height) {

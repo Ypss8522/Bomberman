@@ -8,22 +8,32 @@
 namespace bm::cfg {
 
 // ---- Tablero y ventana ----
-inline constexpr int kCols = 15;
+inline constexpr int kCols = 17;
 inline constexpr int kRows = 13;
 inline constexpr int kTile = 48;
-inline constexpr int kHudHeight = 72;
+inline constexpr int kHudHeight = 80;
 inline constexpr unsigned kWindowW = kCols * kTile;
 inline constexpr unsigned kWindowH = kRows * kTile + kHudHeight;
 
 // ---- Reglas del juego ----
 inline constexpr float kFuseTime = 2.4f;        // segundos hasta que explota una bomba
+inline constexpr float kClockFuseTime = 6.0f;   // mecha extendida para Bomba Reloj
 inline constexpr float kFlameTime = 0.45f;      // duración de las llamas
 inline constexpr float kSlideStep = 0.07f;      // segundos por casilla de una bomba empujada
+inline constexpr float kHomingWarmup = 0.50f;   // espera inicial antes de perseguir
+inline constexpr float kHomingInterval = 0.42f; // intervalo entre pasos de Bomba Sabueso
+inline constexpr float kHomingStep = 0.34f;     // tiempo de interpolación visual al moverse
 inline constexpr double kBlockDensity = 0.72;   // probabilidad de bloque destructible
 inline constexpr double kPowerUpChance = 0.32;  // probabilidad de que un bloque suelte power-up
 inline constexpr float kShieldTime = 6.0f;
-inline constexpr int kWinsNeeded = 2;           // mejor de 3
+inline constexpr int kWinsNeeded = 3;           // mejor de 5
 inline constexpr float kRoundEndDelay = 2.5f;
+
+// ---- Economía y tienda ----
+inline constexpr int kStartCoins = 5;
+inline constexpr int kWinRoundCoins = 3;
+inline constexpr int kLoseRoundCoins = 2;
+inline constexpr int kRerollCost = 1;
 
 inline constexpr int kBaseRange = 2;
 inline constexpr int kMaxRange = 8;

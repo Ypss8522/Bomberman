@@ -1,4 +1,5 @@
 #pragma once
+#include <SFML/Graphics.hpp>
 #include "game/Player.hpp"
 #include "states/State.hpp"
 
@@ -12,8 +13,12 @@ public:
     void draw(sf::RenderTarget& target) override;
 
 private:
+    static sf::FloatRect rematchRect();
+    static sf::FloatRect menuRect();
+
     int winnerId_;
     Player champion_;
+    int selected_{0};
     float time_{0.f};
 };
 

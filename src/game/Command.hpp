@@ -34,4 +34,15 @@ public:
     }
 };
 
+class DetonateBombsCommand final : public Command {
+public:
+    void execute(Player& player, World& world) const override {
+        try {
+            world.detonateClockBombs(player);
+        } catch (const InvalidActionException& e) {
+            Logger::instance().info(player.name() + ": " + e.what());
+        }
+    }
+};
+
 }  // namespace bm

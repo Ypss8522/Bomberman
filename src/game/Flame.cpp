@@ -12,11 +12,11 @@ void Flame::draw(sf::RenderTarget& target) const {
 
     sf::RectangleShape outer({outerSize, outerSize});
     outer.setOrigin(outerSize / 2.f, outerSize / 2.f);
-    outer.setFillColor(sf::Color(255, 110, 30, alpha));
+    outer.setFillColor(piercing_ ? sf::Color(30, 195, 255, alpha) : sf::Color(255, 110, 30, alpha));
 
     sf::RectangleShape inner({innerSize, innerSize});
     inner.setOrigin(innerSize / 2.f, innerSize / 2.f);
-    inner.setFillColor(sf::Color(255, 232, 120, alpha));
+    inner.setFillColor(piercing_ ? sf::Color(225, 252, 255, alpha) : sf::Color(255, 232, 120, alpha));
 
     for (const Point& p : tiles_) {
         const sf::Vector2f c = cfg::tileCenter(p);

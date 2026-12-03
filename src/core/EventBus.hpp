@@ -16,12 +16,14 @@ struct BombExploded     { int owner; Point tile; };
 struct BlockDestroyed   { Point tile; };
 struct PowerUpSpawned   { Point tile; };
 struct PowerUpCollected { int player; std::string name; };
+struct CoinCollected    { int player; int amount; };
+struct CardPurchased    { int player; std::string cardName; int cost; };
 struct PlayerDied       { int player; };
 struct RoundEnded       { int winner; };  // -1 = empate
 
 // std::variant: un evento es "uno de estos tipos" (polimorfismo sin herencia).
 using GameEvent = std::variant<BombPlaced, BombExploded, BlockDestroyed, PowerUpSpawned,
-                               PowerUpCollected, PlayerDied, RoundEnded>;
+                               PowerUpCollected, CoinCollected, CardPurchased, PlayerDied, RoundEnded>;
 
 // Utilidad para std::visit con lambdas.
 template <class... Ts> struct Overloaded : Ts... { using Ts::operator()...; };

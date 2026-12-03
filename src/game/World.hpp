@@ -6,6 +6,7 @@
 #include "core/EventBus.hpp"
 #include "core/Exceptions.hpp"
 #include "game/Bomb.hpp"
+#include "game/Coin.hpp"
 #include "game/Flame.hpp"
 #include "game/Map.hpp"
 #include "game/Player.hpp"
@@ -18,6 +19,7 @@ struct PlayerSpec {
     std::string name;
     sf::Color color;
     Point spawn;
+    PlayerLoadout loadout{};
 };
 
 // El "modelo" del juego: mapa + entidades + reglas. No sabe nada de ventanas ni teclado.
@@ -32,13 +34,17 @@ public:
     Player* playerById(int id) const;
     Bomb* bombAt(Point p) const;
     PowerUp* powerUpAt(Point p) const;
+    Coin* coinAt(Point p) const;
     bool isFlameAt(Point p) const;
     bool canWalk(Point p) const;
+    bool canWalkFor(Point p, const Player& player) const;
     bool canBombEnter(Point p, const Bomb* self) const;
+    Direction bestHomingDir(Point from, int ownerId, const Bomb* self) const;
     int bombsOf(int playerId) const;
 
-    // Acción: lanza InvalidActionException si no se puede poner la bomba.
+    // Acciones: lanzan InvalidActionException si no se pueden ejecutar.
     void placeBomb(Player& player);
+    void detonateClockBombs(Player& player);
 
     bool isRoundOver() const { return aliveCount() <= 1; }
     int winnerId() const;  // -1 si hubo empate
@@ -52,6 +58,7 @@ private:
     void explode(Bomb& bomb, std::vector<Bomb*>& queue);
     void destroyBlock(Point p);
     void collectPowerUps();
+    void collectCoins();
     void applyDamage();
 
     EventBus& bus_;
@@ -60,6 +67,7 @@ private:
     std::vector<std::unique_ptr<Bomb>> bombs_;
     std::vector<std::unique_ptr<Flame>> flames_;
     std::vector<std::unique_ptr<PowerUp>> powerUps_;
+    std::vector<std::unique_ptr<Coin>> coins_;
 };
 
 }  // namespace bm

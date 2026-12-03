@@ -35,7 +35,7 @@ private:
     EventBus::Subscription sub_;
 };
 
-// OBSERVER #2: mensajes temporales en pantalla ("Alumno 1: Alcance +1", etc.).
+// OBSERVER #2: mensajes temporales en pantalla ("Alumno 1: Alcance +1", compras, etc.).
 class MessageFeed {
 public:
     explicit MessageFeed(EventBus& bus)
@@ -77,6 +77,13 @@ private:
         std::visit(Overloaded{
                        [this](const PowerUpCollected& p) {
                            push("Alumno " + std::to_string(p.player + 1) + ": " + p.name);
+                       },
+                       [this](const CoinCollected& c) {
+                           if (c.amount >= 2)
+                               push("Alumno " + std::to_string(c.player + 1) + ": Moneda doble (+2)");
+                       },
+                       [this](const CardPurchased& c) {
+                           push("Alumno " + std::to_string(c.player + 1) + " compro: " + c.cardName);
                        },
                        [this](const PlayerDied& d) {
                            push("Alumno " + std::to_string(d.player + 1) + " fue eliminado");

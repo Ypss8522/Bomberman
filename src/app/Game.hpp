@@ -15,6 +15,7 @@ public:
     void quit() { window_.close(); }
 
     const ResourceManager& resources() const { return resources_; }
+    sf::Vector2i mousePos() const { return sf::Mouse::getPosition(window_); }
 
     // Pide cambiar de estado (se aplica al final del frame, para no destruir el estado que está ejecutándose).
     template <typename S, typename... Args>

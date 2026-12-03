@@ -1,9 +1,12 @@
 #pragma once
+#include <array>
 #include <memory>
 #include <string>
 #include "core/EventBus.hpp"
 #include "game/InputHandler.hpp"
 #include "game/Observers.hpp"
+#include "game/Player.hpp"
+#include "game/ShopCard.hpp"
 #include "game/World.hpp"
 #include "states/State.hpp"
 
@@ -18,6 +21,8 @@ public:
 
 private:
     void startRound();
+    void syncLoadoutsFromWorld();
+    void awardRoundCoins(int winnerId);
     void drawHud(sf::RenderTarget& target) const;
     void drawPlayerPanel(sf::RenderTarget& target, int playerId, float x, ui::Align align) const;
     void drawBanner(sf::RenderTarget& target, const std::string& title, const std::string& subtitle) const;
@@ -26,10 +31,13 @@ private:
     EventBus bus_;
     Scoreboard scoreboard_;
     MessageFeed feed_;
+    std::array<PlayerLoadout, 2> loadouts_{};
     std::unique_ptr<World> world_;
+    CardShopOverlay shop_;
     InputHandler input1_;
     InputHandler input2_;
 
+    float hudAnim_{0.f};
     float endTimer_{-1.f};  // < 0: ronda en curso; >= 0: cuenta regresiva para la siguiente ronda
     int roundWinner_{-1};
     int round_{0};

@@ -1,5 +1,7 @@
 #include "game/World.hpp"
 #include <algorithm>
+#include <limits>
+#include <queue>
 #include "core/Config.hpp"
 #include "core/Exceptions.hpp"
 #include "core/Logger.hpp"
@@ -27,7 +29,9 @@ void removeExpired(Vec& v) {
 World::World(EventBus& bus, const std::vector<PlayerSpec>& specs)
     : bus_(bus), map_(Map::generate(cfg::kCols, cfg::kRows, spawnPoints(specs), cfg::kBlockDensity)) {
     for (const auto& s : specs) {
-        players_.push_back(std::make_unique<Player>(s.id, s.name, s.spawn, s.color));
+        auto p = std::make_unique<Player>(s.id, s.name, s.spawn, s.color);
+        p->applyLoadout(s.loadout, true);
+        players_.push_back(std::move(p));
     }
 }
 
@@ -39,17 +43,21 @@ void World::update(float dt) {
 
     for (auto& f : flames_) f->update(dt, *this);
     for (auto& pu : powerUps_) pu->update(dt, *this);
+    for (auto& c : coins_) c->update(dt, *this);
 
     collectPowerUps();
+    collectCoins();
     applyDamage();
 
     removeExpired(bombs_);
     removeExpired(flames_);
     removeExpired(powerUps_);
+    removeExpired(coins_);
 }
 
 void World::draw(sf::RenderTarget& target) const {
     map_.draw(target);
+    for (const auto& c : coins_) c->draw(target);
     for (const auto& pu : powerUps_) pu->draw(target);
     for (const auto& f : flames_) f->draw(target);
     for (const auto& b : bombs_) b->draw(target);
@@ -76,6 +84,12 @@ PowerUp* World::powerUpAt(Point p) const {
     return nullptr;
 }
 
+Coin* World::coinAt(Point p) const {
+    for (const auto& c : coins_)
+        if (!c->isExpired() && c->tile() == p) return c.get();
+    return nullptr;
+}
+
 bool World::isFlameAt(Point p) const {
     return std::any_of(flames_.begin(), flames_.end(),
                        [&](const auto& f) { return !f->isExpired() && f->covers(p); });
@@ -85,12 +99,91 @@ bool World::canWalk(Point p) const {
     return !map_.isSolid(p) && bombAt(p) == nullptr;
 }
 
+bool World::canWalkFor(Point p, const Player& player) const {
+    if (!map_.inBounds(p)) return false;
+    if (bombAt(p) != nullptr) return false;
+    const Tile t = map_.at(p);
+    if (t == Tile::Wall) return false;
+    if (t == Tile::Block) return player.hasGhostStep();
+    return true;
+}
+
 bool World::canBombEnter(Point p, const Bomb* self) const {
     if (map_.isSolid(p)) return false;
     if (Bomb* other = bombAt(p); other != nullptr && other != self) return false;
     for (const auto& pl : players_)
         if (pl->isAlive() && pl->tile() == p) return false;
     return true;
+}
+
+Direction World::bestHomingDir(Point from, int ownerId, const Bomb* self) const {
+    std::vector<Point> targets;
+    for (const auto& pl : players_) {
+        if (pl->isAlive() && pl->id() != ownerId) targets.push_back(pl->tile());
+    }
+    if (targets.empty()) return Direction::None;
+
+    // Si ya está justo al lado de un enemigo, no necesita moverse más.
+    for (const Point& t : targets) {
+        if (manhattan(from, t) <= 1) return Direction::None;
+    }
+
+    const int cols = map_.cols();
+    const int rows = map_.rows();
+    const auto idx = [cols](Point p) { return static_cast<std::size_t>(p.y * cols + p.x); };
+
+    std::vector<bool> visited(static_cast<std::size_t>(cols * rows), false);
+    struct Node {
+        Point p;
+        Direction firstDir;
+    };
+    std::queue<Node> q;
+    visited[idx(from)] = true;
+
+    for (Direction d : {Direction::Up, Direction::Down, Direction::Left, Direction::Right}) {
+        const Point nb = from + toVector(d);
+        if (!map_.inBounds(nb)) continue;
+        if (!canBombEnter(nb, self) || isFlameAt(nb)) continue;
+        visited[idx(nb)] = true;
+        q.push({nb, d});
+    }
+
+    while (!q.empty()) {
+        const Node cur = q.front();
+        q.pop();
+
+        for (const Point& t : targets) {
+            if (manhattan(cur.p, t) <= 1) return cur.firstDir;
+        }
+
+        for (Direction d : {Direction::Up, Direction::Down, Direction::Left, Direction::Right}) {
+            const Point nb = cur.p + toVector(d);
+            if (!map_.inBounds(nb)) continue;
+            const std::size_t i = idx(nb);
+            if (visited[i]) continue;
+            if (!canBombEnter(nb, self) || isFlameAt(nb)) continue;
+            visited[i] = true;
+            q.push({nb, cur.firstDir});
+        }
+    }
+
+    // Respaldo si el camino directo está bloqueado por libros: acercarse al enemigo más cercano.
+    const Point goal = *std::min_element(targets.begin(), targets.end(), [&](const Point& a, const Point& b) {
+        return manhattan(from, a) < manhattan(from, b);
+    });
+    int bestDist = manhattan(from, goal);
+    Direction bestDir = Direction::None;
+    for (Direction d : {Direction::Up, Direction::Down, Direction::Left, Direction::Right}) {
+        const Point nb = from + toVector(d);
+        if (!map_.inBounds(nb)) continue;
+        if (!canBombEnter(nb, self) || isFlameAt(nb)) continue;
+        const int dist = manhattan(nb, goal);
+        if (dist < bestDist) {
+            bestDist = dist;
+            bestDir = d;
+        }
+    }
+    return bestDir;
 }
 
 int World::bombsOf(int playerId) const {
@@ -114,12 +207,29 @@ int World::winnerId() const {
 
 void World::placeBomb(Player& player) {
     if (!player.isAlive()) throw InvalidActionException("el jugador esta eliminado");
+    if (map_.at(player.tile()) != Tile::Empty)
+        throw InvalidActionException("no puedes poner bomba dentro de un bloque");
     if (bombAt(player.tile())) throw InvalidActionException("ya hay una bomba en esta casilla");
     if (bombsOf(player.id()) >= player.stats().maxBombs)
         throw InvalidActionException("no te quedan bombas disponibles");
 
-    bombs_.push_back(std::make_unique<Bomb>(player.tile(), player.id(), player.stats().range));
+    const BombOptions opts{player.hasClockBomb(), player.hasHomingBomb(), player.hasPiercingFlame()};
+    bombs_.push_back(std::make_unique<Bomb>(player.tile(), player.id(), player.stats().range, opts));
     bus_.publish(BombPlaced{player.id(), player.tile()});
+}
+
+void World::detonateClockBombs(Player& player) {
+    if (!player.isAlive()) throw InvalidActionException("el jugador esta eliminado");
+    if (!player.hasClockBomb()) throw InvalidActionException("no tienes Bomba Reloj");
+
+    bool triggered = false;
+    for (auto& b : bombs_) {
+        if (!b->isExpired() && b->owner() == player.id() && b->isClockBomb() && !b->isFuseOver()) {
+            b->detonateNow();
+            triggered = true;
+        }
+    }
+    if (!triggered) throw InvalidActionException("no tienes bombas reloj activas");
 }
 
 // ---------------- explosiones ----------------
@@ -148,13 +258,14 @@ void World::explode(Bomb& bomb, std::vector<Bomb*>& queue) {
             if (!map_.inBounds(p)) break;
 
             const Tile t = map_.at(p);
-            if (t == Tile::Wall) break;  // los muros frenan la llama
+            if (t == Tile::Wall) break;  // los muros frenan la llama siempre
 
             tiles.push_back(p);
 
-            if (t == Tile::Block) {      // el bloque se destruye y frena la llama
+            if (t == Tile::Block) {
                 destroyBlock(p);
-                break;
+                if (!bomb.isPiercing()) break;  // Fuego Perforante atraviesa libros sin detenerse
+                continue;
             }
             if (Bomb* other = bombAt(p)) {  // detona otra bomba (cadena)
                 if (!other->isFuseOver()) {
@@ -163,14 +274,14 @@ void World::explode(Bomb& bomb, std::vector<Bomb*>& queue) {
                 }
                 break;
             }
-            if (PowerUp* pu = powerUpAt(p)) {  // la llama destruye el power-up
+            if (PowerUp* pu = powerUpAt(p)) {
                 pu->expire();
-                break;
+                if (!bomb.isPiercing()) break;
             }
         }
     }
 
-    flames_.push_back(std::make_unique<Flame>(bomb.tile(), std::move(tiles), cfg::kFlameTime));
+    flames_.push_back(std::make_unique<Flame>(bomb.tile(), std::move(tiles), cfg::kFlameTime, bomb.isPiercing()));
     bus_.publish(BombExploded{bomb.owner(), bomb.tile()});
 }
 
@@ -178,9 +289,13 @@ void World::destroyBlock(Point p) {
     map_.set(p, Tile::Empty);
     bus_.publish(BlockDestroyed{p});
 
-    if (Random::instance().chance(cfg::kPowerUpChance)) {
+    const int roll = Random::instance().range(1, 100);
+    if (roll <= 30) {
         powerUps_.push_back(std::make_unique<PowerUp>(p, PowerUpFactory::create(PowerUpFactory::randomType())));
         bus_.publish(PowerUpSpawned{p});
+    } else if (roll <= 75) {
+        const int value = Random::instance().chance(0.20) ? 2 : 1;
+        coins_.push_back(std::make_unique<Coin>(p, value));
     }
 }
 
@@ -192,6 +307,18 @@ void World::collectPowerUps() {
             pu->effect().apply(*pl);  // STRATEGY en acción
             pu->expire();
             bus_.publish(PowerUpCollected{pl->id(), pu->effect().name()});
+        }
+    }
+}
+
+void World::collectCoins() {
+    for (auto& pl : players_) {
+        if (!pl->isAlive()) continue;
+        for (auto& c : coins_) {
+            if (c->isExpired() || c->tile() != pl->tile()) continue;
+            pl->addCoins(c->value());
+            c->expire();
+            bus_.publish(CoinCollected{pl->id(), c->value()});
         }
     }
 }

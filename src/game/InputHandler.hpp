@@ -7,7 +7,7 @@
 
 namespace bm {
 
-// Asocia teclas con Commands. "held" = se evalúa cada frame (mover); "pressed" = una vez por pulsación (bomba).
+// Asocia teclas con Commands. "held" = se evalúa cada frame (mover); "pressed" = una vez por pulsación (bomba/detonar).
 class InputHandler {
 public:
     using Key = sf::Keyboard::Key;
@@ -32,6 +32,8 @@ public:
         h.bindHeld(sf::Keyboard::A, std::make_unique<MoveCommand>(Direction::Left));
         h.bindHeld(sf::Keyboard::D, std::make_unique<MoveCommand>(Direction::Right));
         h.bindPressed(sf::Keyboard::Space, std::make_unique<PlaceBombCommand>());
+        h.bindPressed(sf::Keyboard::E, std::make_unique<DetonateBombsCommand>());
+        h.bindPressed(sf::Keyboard::LShift, std::make_unique<DetonateBombsCommand>());
         return h;
     }
 
@@ -42,6 +44,9 @@ public:
         h.bindHeld(sf::Keyboard::Left, std::make_unique<MoveCommand>(Direction::Left));
         h.bindHeld(sf::Keyboard::Right, std::make_unique<MoveCommand>(Direction::Right));
         h.bindPressed(sf::Keyboard::Return, std::make_unique<PlaceBombCommand>());
+        h.bindPressed(sf::Keyboard::RShift, std::make_unique<DetonateBombsCommand>());
+        h.bindPressed(sf::Keyboard::RControl, std::make_unique<DetonateBombsCommand>());
+        h.bindPressed(sf::Keyboard::M, std::make_unique<DetonateBombsCommand>());
         return h;
     }
 

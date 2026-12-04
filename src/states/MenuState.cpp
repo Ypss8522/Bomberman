@@ -3,20 +3,22 @@
 #include "app/Game.hpp"
 #include "core/Config.hpp"
 #include "states/MatchSetupState.hpp"
+#include "states/TutorialState.hpp"
 #include "ui/Ui.hpp"
 
 namespace bm {
 
 namespace {
 
-constexpr int kMainButtonCount = 4;
+constexpr int kMainButtonCount = 5;
 
 const char* mainButtonLabel(int idx) {
     switch (idx) {
         case 0: return "Jugar";
-        case 1: return "Almanaque de Cartas y Poderes";
-        case 2: return "Controles y Reglas";
-        case 3: return "Salir";
+        case 1: return "Tutorial Interactivo";
+        case 2: return "Almanaque de Cartas y Poderes";
+        case 3: return "Controles y Reglas";
+        case 4: return "Salir";
         default: return "";
     }
 }
@@ -31,11 +33,11 @@ MenuState::MenuState(Game& game)
 }
 
 sf::FloatRect MenuState::mainButtonRect(int idx) {
-    const float bw = 370.f;
-    const float bh = 52.f;
-    const float gap = 14.f;
+    const float bw = 380.f;
+    const float bh = 46.f;
+    const float gap = 11.f;
     const float x = (static_cast<float>(cfg::kWindowW) - bw) * 0.5f;
-    const float y = 462.f + static_cast<float>(idx) * (bh + gap);
+    const float y = 446.f + static_cast<float>(idx) * (bh + gap);
     return {x, y, bw, bh};
 }
 
@@ -50,13 +52,16 @@ void MenuState::activateMainOption(int idx) {
             game_.changeState<MatchSetupState>();
             break;
         case 1:
+            game_.changeState<TutorialState>();
+            break;
+        case 2:
             almanac_.open(AlmanacView::Mode::Catalog, 0);
             view_ = View::Catalog;
             break;
-        case 2:
+        case 3:
             view_ = View::Controls;
             break;
-        case 3:
+        case 4:
             game_.quit();
             break;
         default:
@@ -176,8 +181,9 @@ void MenuState::drawMainView(sf::RenderTarget& t) const {
 
     for (int i = 0; i < kMainButtonCount; ++i) {
         const sf::FloatRect r = mainButtonRect(i);
-        const sf::Color accent = (i == 3) ? sf::Color(235, 110, 115) : cfg::kDorado;
-        ui::drawButton(t, font, r, mainButtonLabel(i), 19, selectedBtn_ == i, r.contains(mp), accent);
+        const sf::Color accent = (i == 4) ? sf::Color(235, 110, 115)
+                                          : (i == 1 ? sf::Color(115, 230, 195) : cfg::kDorado);
+        ui::drawButton(t, font, r, mainButtonLabel(i), 18, selectedBtn_ == i, r.contains(mp), accent);
     }
 
     ui::drawText(t, font, "W/S o Flechas + ENTER, o clic   |   F10: Silenciar   |   F11: Pantalla completa", 14,

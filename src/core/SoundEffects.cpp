@@ -79,7 +79,7 @@ sf::SoundBuffer synthNotes(const std::vector<std::pair<float, float>>& notes, fl
 }
 
 sf::SoundBuffer synthExplosion() {
-    const float dur = 0.44f;
+    const float dur = 0.56f;
     const std::size_t n = static_cast<std::size_t>(dur * static_cast<float>(kSampleRate));
     std::vector<float> s(n);
     float phase = 0.f;
@@ -87,22 +87,27 @@ sf::SoundBuffer synthExplosion() {
     for (std::size_t i = 0; i < n; ++i) {
         const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
         const float u = t / dur;
-        const float subFreq = 135.f * std::exp(-6.5f * u) + 32.f;
-        phase += kTwoPi * subFreq / static_cast<float>(kSampleRate);
-        const float sub = std::sin(phase) * std::exp(-5.0f * u);
 
+        // Golpe inicial audible incluso en parlantes pequeños (280 -> 70 Hz)
+        const float punchFreq = 260.f * std::exp(-8.0f * u) + 68.f;
+        phase += kTwoPi * punchFreq / static_cast<float>(kSampleRate);
+        const float body = std::sin(phase) * std::exp(-3.4f * u);
+
+        // Estruendo de ruido amplio con caída progresiva
         const float raw = fastHashNoise(i);
-        const float cutoff = 0.28f * (1.f - 0.72f * u) + 0.04f;
+        const float cutoff = 0.68f * (1.f - 0.72f * u) + 0.12f;
         lp += cutoff * (raw - lp);
-        const float crackle = lp * std::exp(-4.2f * u);
+        const float blast = lp * std::exp(-2.8f * u);
 
-        s[i] = (0.55f * sub + 0.70f * crackle) * envAttackDecay(t, 0.003f, dur);
+        const float attack = (t < 0.004f) ? (t / 0.004f) : 1.f;
+        const float tail = std::max(0.f, 1.f - u);
+        s[i] = std::tanh((0.85f * body + 1.15f * blast) * 1.45f) * attack * std::pow(tail, 0.7f);
     }
     return makeBuffer(s);
 }
 
 sf::SoundBuffer synthBlockBreak() {
-    const float dur = 0.13f;
+    const float dur = 0.16f;
     const std::size_t n = static_cast<std::size_t>(dur * static_cast<float>(kSampleRate));
     std::vector<float> s(n);
     float lp = 0.f;
@@ -110,11 +115,11 @@ sf::SoundBuffer synthBlockBreak() {
     for (std::size_t i = 0; i < n; ++i) {
         const float t = static_cast<float>(i) / static_cast<float>(kSampleRate);
         const float u = t / dur;
-        phase += kTwoPi * (280.f - 140.f * u) / static_cast<float>(kSampleRate);
+        phase += kTwoPi * (360.f - 170.f * u) / static_cast<float>(kSampleRate);
         const float raw = fastHashNoise(i + 991u);
-        lp += 0.22f * (raw - lp);
-        const float thump = std::sin(phase) * 0.4f;
-        s[i] = (0.65f * lp + thump) * envAttackDecay(t, 0.002f, dur);
+        lp += 0.38f * (raw - lp);
+        const float thump = std::sin(phase) * 0.55f;
+        s[i] = std::clamp((0.85f * lp + thump) * 1.25f, -1.f, 1.f) * envAttackDecay(t, 0.002f, dur);
     }
     return makeBuffer(s);
 }
@@ -132,9 +137,9 @@ sf::Int32 minDebounceMs(SfxId id) {
 }  // namespace
 
 SoundPlayer::SoundPlayer() {
-    buffers_[static_cast<std::size_t>(SfxId::BombPlace)] = synthSweep(0.09f, 240.f, 115.f, 0.65f, 0.20f);
+    buffers_[static_cast<std::size_t>(SfxId::BombPlace)] = synthSweep(0.12f, 340.f, 130.f, 0.92f, 0.45f);
     buffers_[static_cast<std::size_t>(SfxId::BombExplode)] = synthExplosion();
-    buffers_[static_cast<std::size_t>(SfxId::BombKick)] = synthSweep(0.11f, 190.f, 380.f, 0.62f, 0.35f);
+    buffers_[static_cast<std::size_t>(SfxId::BombKick)] = synthSweep(0.14f, 220.f, 480.f, 0.88f, 0.40f);
     buffers_[static_cast<std::size_t>(SfxId::BlockBreak)] = synthBlockBreak();
     buffers_[static_cast<std::size_t>(SfxId::PowerUp)] =
         synthNotes({{523.25f, 0.065f}, {659.25f, 0.065f}, {783.99f, 0.11f}}, 0.004f, 0.55f);
@@ -201,10 +206,10 @@ SoundObserver::SoundObserver(EventBus& bus, SoundPlayer& sfx)
 
 void SoundObserver::onEvent(const GameEvent& e) {
     std::visit(Overloaded{
-                   [this](const BombPlaced&) { sfx_.play(SfxId::BombPlace, 0.85f); },
+                   [this](const BombPlaced&) { sfx_.play(SfxId::BombPlace, 0.95f); },
                    [this](const BombExploded&) { sfx_.play(SfxId::BombExplode, 1.0f); },
-                   [this](const BombKicked&) { sfx_.play(SfxId::BombKick, 0.9f); },
-                   [this](const BlockDestroyed&) { sfx_.play(SfxId::BlockBreak, 0.55f); },
+                   [this](const BombKicked&) { sfx_.play(SfxId::BombKick, 0.95f); },
+                   [this](const BlockDestroyed&) { sfx_.play(SfxId::BlockBreak, 0.75f); },
                    [this](const PowerUpCollected& p) {
                        sfx_.play(p.rare ? SfxId::PowerUpRare : SfxId::PowerUp, 0.95f);
                    },

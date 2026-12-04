@@ -28,11 +28,17 @@ void removeExpired(Vec& v) {
 
 World::World(EventBus& bus, const std::vector<PlayerSpec>& specs, UnlockedBonuses unlocked, MapTheme theme,
              bool iceFloor)
+    : World(bus, Map::generate(cfg::kCols, cfg::kRows, spawnPoints(specs), cfg::kBlockDensity), specs, unlocked,
+            iceFloor) {
+    map_.setTheme(theme);
+}
+
+World::World(EventBus& bus, Map customMap, const std::vector<PlayerSpec>& specs, UnlockedBonuses unlocked,
+             bool iceFloor)
     : bus_(bus),
-      map_(Map::generate(cfg::kCols, cfg::kRows, spawnPoints(specs), cfg::kBlockDensity)),
+      map_(std::move(customMap)),
       unlocked_(unlocked),
       iceFloor_(iceFloor) {
-    map_.setTheme(theme);
     for (const auto& s : specs) {
         auto p = std::make_unique<Player>(s.id, s.name, s.spawn, s.color);
         p->applyLoadout(s.loadout);
@@ -246,6 +252,17 @@ void World::spawnHazardBomb(Point p, int range, float fuse) {
     bombs_.push_back(std::make_unique<Bomb>(p, -1, range, BombOptions{false, false, false, true}, fuse));
 }
 
+void World::spawnPowerUp(Point p, PowerUpType type) {
+    if (!map_.inBounds(p)) return;
+    powerUps_.push_back(std::make_unique<PowerUp>(p, PowerUpFactory::create(type)));
+    bus_.publish(PowerUpSpawned{p});
+}
+
+void World::spawnCoin(Point p, int value) {
+    if (!map_.inBounds(p)) return;
+    coins_.push_back(std::make_unique<Coin>(p, value));
+}
+
 void World::crushTile(Point p) {
     if (!map_.inBounds(p) || map_.at(p) == Tile::Wall) return;
     map_.set(p, Tile::Wall);
@@ -333,6 +350,8 @@ void World::explode(Bomb& bomb, std::vector<Bomb*>& queue) {
 void World::destroyBlock(Point p) {
     map_.set(p, Tile::Empty);
     bus_.publish(BlockDestroyed{p});
+
+    if (!blockDropsEnabled_) return;
 
     const int roll = Random::instance().range(1, 100);
     if (roll <= 38) {

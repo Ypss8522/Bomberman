@@ -1,6 +1,7 @@
 #include "states/PlayState.hpp"
 #include <algorithm>
 #include <cmath>
+#include <variant>
 #include <vector>
 #include "app/Game.hpp"
 #include "core/Config.hpp"
@@ -39,6 +40,19 @@ PlayState::PlayState(Game& game, MatchConfig config)
       feed_(bus_),
       fx_(bus_),
       soundObs_(bus_, game.sfx()),
+      tipSub_(bus_.subscribe([this](const GameEvent& ev) {
+          std::visit(Overloaded{
+                         [this](const PowerUpCollected& p) {
+                             if (!isHumanPlayer(p.player)) return;
+                             const std::string tip = HelpOverlay::tipForPickup(p.name);
+                             if (!tip.empty() && shownTips_.insert(p.name).second) {
+                                 tipText_ = tip;
+                                 tipTimer_ = 4.8f;
+                             }
+                         },
+                         [](const auto&) {}},
+                     ev);
+      })),
       stage_(StageFactory::create(config_.stage)),
       inputs_{InputHandler::wasd(), InputHandler::arrows(), InputHandler::ijkl(), InputHandler::numpad()} {
     config_.players = std::clamp(config_.players, 2, cfg::kMaxPlayers);
@@ -89,8 +103,23 @@ void PlayState::awardRoundCoins(int winnerId) {
 }
 
 void PlayState::handleEvent(const sf::Event& e) {
+    if (help_.isOpen()) {
+        help_.handleEvent(e);
+        if (!help_.isOpen()) game_.sfx().play(SfxId::UiMove);
+        return;
+    }
+
     if (shop_.isOpen()) {
         shop_.handleEvent(e, &loadouts_, &unlocked_, world_.get(), &bus_);
+        return;
+    }
+
+    if (e.type == sf::Event::MouseButtonPressed && e.mouseButton.button == sf::Mouse::Left) {
+        const sf::Vector2f mp(static_cast<float>(e.mouseButton.x), static_cast<float>(e.mouseButton.y));
+        if (helpButtonRect().contains(mp)) {
+            game_.sfx().play(SfxId::UiConfirm);
+            help_.open();
+        }
         return;
     }
 
@@ -98,6 +127,11 @@ void PlayState::handleEvent(const sf::Event& e) {
 
     if (e.key.code == sf::Keyboard::Escape) {
         game_.changeState<MenuState>();
+        return;
+    }
+    if (e.key.code == sf::Keyboard::H || e.key.code == sf::Keyboard::F1) {
+        game_.sfx().play(SfxId::UiConfirm);
+        help_.open();
         return;
     }
     if (countdownTimer_ > 0.f) return;
@@ -124,12 +158,18 @@ void PlayState::handleEvent(const sf::Event& e) {
 
 void PlayState::update(float dt) {
     hudAnim_ += dt;
+    if (help_.isOpen()) {
+        help_.update(dt);
+        return;
+    }
     if (shop_.isOpen()) {
         shop_.update(dt);
         feed_.update(dt);
         return;
     }
     if (paused_) return;
+
+    if (tipTimer_ > 0.f) tipTimer_ = std::max(0.f, tipTimer_ - dt);
 
     if (countdownTimer_ > 0.f) {
         const int prevCount = static_cast<int>(std::ceil(countdownTimer_));
@@ -138,6 +178,10 @@ void PlayState::update(float dt) {
             countdownTimer_ = 0.f;
             goBannerTimer_ = 0.65f;
             game_.sfx().play(SfxId::CountdownGo, 1.0f);
+            if (round_ == 1 && tipText_.empty()) {
+                tipText_ = "Tip: Pulsa [?] o H en cualquier momento para ver tus poderes y controles";
+                tipTimer_ = 4.2f;
+            }
         } else if (static_cast<int>(std::ceil(countdownTimer_)) < prevCount) {
             game_.sfx().play(SfxId::CountdownTick, 0.9f);
         }
@@ -211,13 +255,35 @@ void PlayState::draw(sf::RenderTarget& t) {
     feed_.draw(t, game_.resources().font(), static_cast<float>(cfg::kWindowH) - 10.f);
     drawHud(t);
 
+    if (tipTimer_ > 0.f && !tipText_.empty() && !help_.isOpen() && !shop_.isOpen() && !paused_) {
+        const float w = static_cast<float>(cfg::kWindowW);
+        const float alphaF = std::min(1.f, tipTimer_ / 0.6f);
+        const auto a = static_cast<sf::Uint8>(235.f * alphaF);
+        const float bw = 640.f;
+        sf::RectangleShape pill({bw, 34.f});
+        pill.setPosition((w - bw) * 0.5f, static_cast<float>(cfg::kHudHeight) + 10.f);
+        pill.setFillColor(sf::Color(28, 14, 24, a));
+        pill.setOutlineThickness(1.8f);
+        pill.setOutlineColor(sf::Color(cfg::kDorado.r, cfg::kDorado.g, cfg::kDorado.b, a));
+        t.draw(pill);
+        ui::drawText(t, game_.resources().font(), tipText_, 14,
+                     {w * 0.5f, static_cast<float>(cfg::kHudHeight) + 18.f},
+                     sf::Color(cfg::kDorado.r, cfg::kDorado.g, cfg::kDorado.b, a), ui::Align::Center, true);
+    }
+
+    if (help_.isOpen()) {
+        help_.draw(t, game_.resources().font(), *world_, stage_->name(), stage_->description(), config_.vsAI,
+                   config_.players, game_.mousePos());
+        return;
+    }
+
     if (shop_.isOpen()) {
         shop_.draw(t, game_.resources().font(), &loadouts_, &unlocked_, game_.mousePos());
         return;
     }
 
     if (paused_) {
-        drawBanner(t, "PAUSA", "P = continuar   |   T = tienda   |   F10 = audio   |   F11 = pantalla   |   ESC = menu");
+        drawBanner(t, "PAUSA", "P = continuar  |  H = ayuda  |  T = tienda  |  F10 = audio  |  F11 = pantalla  |  ESC = menu");
     } else if (countdownTimer_ > 0.f) {
         drawCountdown(t);
     } else if (goBannerTimer_ > 0.f) {
@@ -236,6 +302,11 @@ void PlayState::draw(sf::RenderTarget& t) {
                 : "Empate";
         drawBanner(t, title, "Siguiente ronda en un momento...");
     }
+}
+
+sf::FloatRect PlayState::helpButtonRect() {
+    const float cx = static_cast<float>(cfg::kWindowW) * 0.5f;
+    return {cx + 22.f, 10.f, 32.f, 32.f};
 }
 
 void PlayState::drawHud(sf::RenderTarget& t) const {
@@ -261,11 +332,25 @@ void PlayState::drawHud(sf::RenderTarget& t) const {
     }
 
     const float cx = w * 0.5f;
-    ui::drawLogo(t, game_.resources(), {cx, 27.f}, 44.f);
+    ui::drawLogo(t, game_.resources(), {cx - 10.f, 27.f}, 42.f);
+
+    const sf::FloatRect hr = helpButtonRect();
+    const sf::Vector2i mpRaw = game_.mousePos();
+    const bool hovered = hr.contains(static_cast<float>(mpRaw.x), static_cast<float>(mpRaw.y));
+    const float rad = hr.width * 0.5f;
+    sf::CircleShape helpBtn(rad);
+    helpBtn.setPosition(hr.left, hr.top);
+    helpBtn.setFillColor((hovered || help_.isOpen()) ? cfg::kGuinda : sf::Color(48, 16, 30));
+    helpBtn.setOutlineThickness(2.f);
+    helpBtn.setOutlineColor(cfg::kDorado);
+    t.draw(helpBtn);
+    ui::drawText(t, game_.resources().font(), "?", 19, {hr.left + rad, hr.top + 3.f}, cfg::kDorado,
+                 ui::Align::Center, true);
+
     const std::string roundStr = (round_ > config_.rounds)
                                      ? "Desempate"
                                      : ("Ronda " + std::to_string(round_) + "/" + std::to_string(config_.rounds));
-    ui::drawText(t, game_.resources().font(), roundStr + " | [T]", 12, {cx, 56.f}, cfg::kBlanco,
+    ui::drawText(t, game_.resources().font(), roundStr + " | [T] | [H]", 12, {cx, 56.f}, cfg::kBlanco,
                  ui::Align::Center, true);
 }
 

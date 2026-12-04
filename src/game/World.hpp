@@ -27,6 +27,8 @@ class World {
 public:
     World(EventBus& bus, const std::vector<PlayerSpec>& specs, UnlockedBonuses unlocked = {},
           MapTheme theme = classicMapTheme(), bool iceFloor = false);
+    World(EventBus& bus, Map customMap, const std::vector<PlayerSpec>& specs, UnlockedBonuses unlocked = {},
+          bool iceFloor = false);
 
     void update(float dt);
     void draw(sf::RenderTarget& target) const;
@@ -52,8 +54,11 @@ public:
     void detonateClockBombs(Player& player);
     void notifyBombKicked(Point tile) { bus_.publish(BombKicked{tile}); }
 
-    // Eventos de escenario
+    // Eventos de escenario y tutorial
     void spawnHazardBomb(Point p, int range, float fuse);
+    void spawnPowerUp(Point p, PowerUpType type);
+    void spawnCoin(Point p, int value = 1);
+    void setBlockDropsEnabled(bool enabled) { blockDropsEnabled_ = enabled; }
     void crushTile(Point p);
     bool eliminatePlayer(int id);
 
@@ -78,6 +83,7 @@ private:
     Map map_;
     UnlockedBonuses unlocked_;
     bool iceFloor_{false};
+    bool blockDropsEnabled_{true};
     std::vector<std::unique_ptr<Player>> players_;
     std::vector<std::unique_ptr<Bomb>> bombs_;
     std::vector<std::unique_ptr<Flame>> flames_;

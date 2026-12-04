@@ -91,6 +91,11 @@ void MusicPlayer::stop() {
     currentPath_.clear();
 }
 
+void MusicPlayer::setMuted(bool muted) {
+    muted_ = muted;
+    if (stream_) stream_->setVolume(muted_ ? 0.f : cfg::kMusicVolume);
+}
+
 void MusicPlayer::playResolvedPath(const std::string& fullPath) {
     if (currentPath_ == fullPath && stream_ && stream_->getStatus() == sf::SoundSource::Playing) {
         return;
@@ -105,7 +110,7 @@ void MusicPlayer::playResolvedPath(const std::string& fullPath) {
     }
 
     next->setLoop(true);
-    next->setVolume(cfg::kMusicVolume);
+    next->setVolume(muted_ ? 0.f : cfg::kMusicVolume);
     next->play();
     stream_ = std::move(next);
     currentPath_ = fullPath;

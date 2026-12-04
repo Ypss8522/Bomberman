@@ -50,6 +50,7 @@ public:
     // Acciones: lanzan InvalidActionException si no se pueden ejecutar.
     void placeBomb(Player& player);
     void detonateClockBombs(Player& player);
+    void notifyBombKicked(Point tile) { bus_.publish(BombKicked{tile}); }
 
     // Eventos de escenario
     void spawnHazardBomb(Point p, int range, float fuse);

@@ -44,6 +44,7 @@ bool Bomb::kick(Direction dir, World& world) {
     slide_ = dir;
     lookDir_ = dir;
     progress_ = 1.f;  // listo para dar el primer paso en el siguiente update
+    world.notifyBombKicked(tile_);
     return true;
 }
 

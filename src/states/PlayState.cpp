@@ -38,6 +38,7 @@ PlayState::PlayState(Game& game, MatchConfig config)
       scoreboard_(bus_),
       feed_(bus_),
       fx_(bus_),
+      soundObs_(bus_, game.sfx()),
       stage_(StageFactory::create(config_.stage)),
       inputs_{InputHandler::wasd(), InputHandler::arrows(), InputHandler::ijkl(), InputHandler::numpad()} {
     config_.players = std::clamp(config_.players, 2, cfg::kMaxPlayers);
@@ -59,6 +60,7 @@ void PlayState::startRound() {
     for (auto& b : bots_) b.reset();
     fx_.clear();
     stage_->reset();
+    game_.sfx().play(SfxId::CountdownTick, 0.9f);
 
     std::vector<PlayerSpec> specs;
     specs.reserve(static_cast<std::size_t>(config_.players));
@@ -130,10 +132,14 @@ void PlayState::update(float dt) {
     if (paused_) return;
 
     if (countdownTimer_ > 0.f) {
+        const int prevCount = static_cast<int>(std::ceil(countdownTimer_));
         countdownTimer_ -= dt;
         if (countdownTimer_ <= 0.f) {
             countdownTimer_ = 0.f;
             goBannerTimer_ = 0.65f;
+            game_.sfx().play(SfxId::CountdownGo, 1.0f);
+        } else if (static_cast<int>(std::ceil(countdownTimer_)) < prevCount) {
+            game_.sfx().play(SfxId::CountdownTick, 0.9f);
         }
         return;
     }
@@ -211,7 +217,7 @@ void PlayState::draw(sf::RenderTarget& t) {
     }
 
     if (paused_) {
-        drawBanner(t, "PAUSA", "P = continuar   |   T = tienda   |   F11 = pantalla   |   ESC = menu");
+        drawBanner(t, "PAUSA", "P = continuar   |   T = tienda   |   F10 = audio   |   F11 = pantalla   |   ESC = menu");
     } else if (countdownTimer_ > 0.f) {
         drawCountdown(t);
     } else if (goBannerTimer_ > 0.f) {

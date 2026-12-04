@@ -14,6 +14,8 @@ public:
     void playStage(int stageNumber);
     void update();
     void stop();
+    void setMuted(bool muted);
+    bool isMuted() const { return muted_; }
 
 private:
     std::string findTrackFile(const std::string& normalizedKey) const;
@@ -22,6 +24,7 @@ private:
     std::string musicDir_;
     std::string currentPath_;
     std::unique_ptr<Mp3Stream> stream_;
+    bool muted_{false};
 };
 
 }  // namespace bm

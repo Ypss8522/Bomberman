@@ -29,6 +29,7 @@ inline constexpr float kShieldTime = 6.0f;
 inline constexpr int kWinsNeeded = 3;           // mejor de 5
 inline constexpr float kRoundEndDelay = 2.5f;
 inline constexpr float kMusicVolume = 45.f;
+inline constexpr float kSfxVolume = 65.f;
 inline constexpr int kMaxPlayers = 4;
 
 // ---- Economía y tienda ----

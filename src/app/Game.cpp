@@ -53,6 +53,12 @@ sf::Vector2i Game::mousePos() const {
     return {static_cast<int>(std::lround(c.x)), static_cast<int>(std::lround(c.y))};
 }
 
+void Game::toggleMute() {
+    muted_ = !muted_;
+    music_.setMuted(muted_);
+    sfx_.setMuted(muted_);
+}
+
 void Game::run() {
     sf::Clock clock;
     while (window_.isOpen()) {
@@ -71,6 +77,10 @@ void Game::run() {
             if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::F11) {
                 fullscreen_ = !fullscreen_;
                 recreateWindow();
+                continue;
+            }
+            if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::F10) {
+                toggleMute();
                 continue;
             }
 

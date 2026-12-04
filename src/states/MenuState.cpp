@@ -44,6 +44,7 @@ sf::FloatRect MenuState::backButtonRect() {
 }
 
 void MenuState::activateMainOption(int idx) {
+    game_.sfx().play(SfxId::UiConfirm);
     switch (idx) {
         case 0:
             game_.changeState<MatchSetupState>();
@@ -93,10 +94,12 @@ void MenuState::handleEvent(const sf::Event& e) {
             case sf::Keyboard::Up:
             case sf::Keyboard::W:
                 selectedBtn_ = (selectedBtn_ + kMainButtonCount - 1) % kMainButtonCount;
+                game_.sfx().play(SfxId::UiMove);
                 break;
             case sf::Keyboard::Down:
             case sf::Keyboard::S:
                 selectedBtn_ = (selectedBtn_ + 1) % kMainButtonCount;
+                game_.sfx().play(SfxId::UiMove);
                 break;
             case sf::Keyboard::Return:
             case sf::Keyboard::Space:
@@ -177,7 +180,7 @@ void MenuState::drawMainView(sf::RenderTarget& t) const {
         ui::drawButton(t, font, r, mainButtonLabel(i), 19, selectedBtn_ == i, r.contains(mp), accent);
     }
 
-    ui::drawText(t, font, "W/S o Flechas + ENTER, o clic con el mouse   |   F11: Pantalla completa / Ventana", 14,
+    ui::drawText(t, font, "W/S o Flechas + ENTER, o clic   |   F10: Silenciar   |   F11: Pantalla completa", 14,
                  {cx, 780.f}, sf::Color(195, 185, 190), ui::Align::Center);
 }
 

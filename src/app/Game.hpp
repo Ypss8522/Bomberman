@@ -5,6 +5,7 @@
 #include "core/Config.hpp"
 #include "core/MusicPlayer.hpp"
 #include "core/ResourceManager.hpp"
+#include "core/SoundEffects.hpp"
 #include "states/State.hpp"
 
 namespace bm {
@@ -17,6 +18,9 @@ public:
 
     const ResourceManager& resources() const { return resources_; }
     MusicPlayer& music() { return music_; }
+    SoundPlayer& sfx() { return sfx_; }
+    bool isMuted() const { return muted_; }
+    void toggleMute();
     sf::Vector2i mousePos() const;
 
     // Pide cambiar de estado (se aplica al final del frame, para no destruir el estado que está ejecutándose).
@@ -32,9 +36,11 @@ private:
     sf::RenderWindow window_;
     ResourceManager resources_;
     MusicPlayer music_;
+    SoundPlayer sfx_;
     std::unique_ptr<State> current_;
     std::unique_ptr<State> pending_;
     bool fullscreen_{true};
+    bool muted_{false};
 };
 
 }  // namespace bm

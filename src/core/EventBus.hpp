@@ -14,6 +14,7 @@ namespace bm {
 // ---- Eventos del juego (tipos simples) ----
 struct BombPlaced       { int owner; Point tile; };
 struct BombExploded     { int owner; Point tile; };
+struct BombKicked       { Point tile; };
 struct BlockDestroyed   { Point tile; };
 struct PowerUpSpawned   { Point tile; };
 struct PowerUpCollected {
@@ -31,7 +32,7 @@ struct PlayerDied       { int player; };
 struct RoundEnded       { int winner; };  // -1 = empate
 
 // std::variant: un evento es "uno de estos tipos" (polimorfismo sin herencia).
-using GameEvent = std::variant<BombPlaced, BombExploded, BlockDestroyed, PowerUpSpawned,
+using GameEvent = std::variant<BombPlaced, BombExploded, BombKicked, BlockDestroyed, PowerUpSpawned,
                                PowerUpCollected, CoinCollected, CardPurchased, PlayerDied, RoundEnded>;
 
 // Utilidad para std::visit con lambdas.

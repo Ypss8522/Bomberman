@@ -4,6 +4,7 @@
 #include <string>
 #include "core/Config.hpp"
 #include "core/EventBus.hpp"
+#include "core/SoundEffects.hpp"
 #include "game/BotController.hpp"
 #include "game/InputHandler.hpp"
 #include "game/MatchConfig.hpp"
@@ -40,6 +41,7 @@ private:
     Scoreboard scoreboard_;
     MessageFeed feed_;
     PickupEffects fx_;
+    SoundObserver soundObs_;
     std::array<PlayerLoadout, cfg::kMaxPlayers> loadouts_{};
     std::array<std::string, cfg::kMaxPlayers> names_{};
     UnlockedBonuses unlocked_{};

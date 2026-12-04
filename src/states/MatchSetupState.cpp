@@ -68,6 +68,7 @@ void MatchSetupState::refreshStagePreview() {
 }
 
 void MatchSetupState::adjustRow(int row, int delta) {
+    game_.sfx().play(SfxId::UiMove);
     switch (row) {
         case 0:
             config_.vsAI = !config_.vsAI;
@@ -104,6 +105,7 @@ void MatchSetupState::handleEvent(const sf::Event& e) {
             return;
         }
         if (startButtonRect().contains(mp)) {
+            game_.sfx().play(SfxId::UiConfirm);
             game_.changeState<PlayState>(config_);
             return;
         }
@@ -133,10 +135,12 @@ void MatchSetupState::handleEvent(const sf::Event& e) {
         case sf::Keyboard::Up:
         case sf::Keyboard::W:
             focusRow_ = (focusRow_ + 4) % 5;
+            game_.sfx().play(SfxId::UiMove);
             break;
         case sf::Keyboard::Down:
         case sf::Keyboard::S:
             focusRow_ = (focusRow_ + 1) % 5;
+            game_.sfx().play(SfxId::UiMove);
             break;
         case sf::Keyboard::Left:
         case sf::Keyboard::A:
@@ -148,6 +152,7 @@ void MatchSetupState::handleEvent(const sf::Event& e) {
             break;
         case sf::Keyboard::Return:
         case sf::Keyboard::Space:
+            game_.sfx().play(SfxId::UiConfirm);
             game_.changeState<PlayState>(config_);
             break;
         case sf::Keyboard::Escape:

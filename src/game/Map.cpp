@@ -7,8 +7,23 @@
 
 namespace bm {
 
+MapTheme classicMapTheme() {
+    return {
+        cfg::kPisoA,
+        cfg::kPisoB,
+        cfg::kGuinda,
+        cfg::kDorado,
+        sf::Color(232, 214, 165),
+        sf::Color(150, 110, 60),
+        cfg::kGuinda,
+    };
+}
+
 Map::Map(int cols, int rows)
-    : cols_(cols), rows_(rows), tiles_(static_cast<std::size_t>(cols * rows), Tile::Empty) {}
+    : cols_(cols),
+      rows_(rows),
+      tiles_(static_cast<std::size_t>(cols * rows), Tile::Empty),
+      theme_(classicMapTheme()) {}
 
 Map Map::generate(int cols, int rows, const std::vector<Point>& spawns, double blockDensity) {
     std::vector<std::string> layout(static_cast<std::size_t>(rows),
@@ -79,20 +94,20 @@ void Map::draw(sf::RenderTarget& target) const {
     sf::RectangleShape floor({ts, ts});
 
     sf::RectangleShape wall({ts, ts});
-    wall.setFillColor(cfg::kGuinda);
+    wall.setFillColor(theme_.wall);
     wall.setOutlineThickness(-3.f);
-    wall.setOutlineColor(cfg::kDorado);
+    wall.setOutlineColor(theme_.wallTrim);
 
     sf::RectangleShape block({ts - 6.f, ts - 6.f});
-    block.setFillColor(sf::Color(232, 214, 165));
+    block.setFillColor(theme_.block);
     block.setOutlineThickness(-2.f);
-    block.setOutlineColor(sf::Color(150, 110, 60));
+    block.setOutlineColor(theme_.blockEdge);
 
     sf::RectangleShape spine({7.f, ts - 14.f});
-    spine.setFillColor(cfg::kGuinda);
+    spine.setFillColor(theme_.blockSpine);
 
     sf::RectangleShape line({ts - 26.f, 2.f});
-    line.setFillColor(sf::Color(150, 110, 60));
+    line.setFillColor(theme_.blockEdge);
 
     for (int y = 0; y < rows_; ++y) {
         for (int x = 0; x < cols_; ++x) {
@@ -100,7 +115,7 @@ void Map::draw(sf::RenderTarget& target) const {
                                    static_cast<float>(cfg::kHudHeight + y * cfg::kTile));
 
             floor.setPosition(pos);
-            floor.setFillColor(((x + y) % 2 == 0) ? cfg::kPisoA : cfg::kPisoB);
+            floor.setFillColor(((x + y) % 2 == 0) ? theme_.floorA : theme_.floorB);
             target.draw(floor);
 
             switch (tiles_[index({x, y})]) {
@@ -109,7 +124,6 @@ void Map::draw(sf::RenderTarget& target) const {
                     target.draw(wall);
                     break;
                 case Tile::Block:
-                    // Bloque destructible dibujado como un "libro" (tema universitario).
                     block.setPosition(pos + sf::Vector2f(3.f, 3.f));
                     target.draw(block);
                     spine.setPosition(pos + sf::Vector2f(7.f, 7.f));

@@ -1,18 +1,27 @@
-# Bomberman UNSA — Proyecto final de Tecnología de Objetos
+# Bomberman UNSA — Edición Cascanueces
 
-Juego estilo Bomberman para **2 jugadores** en **C++17 + SFML 2.6**.
-Los personajes son alumnos, el tablero usa los colores de la UNSA (guinda y dorado) y las bombas **se empujan**.
+Juego estilo Bomberman para **2 a 4 jugadores** (contra IA o humanos en local) en **C++17 + SFML 2.6**.
+Todos los personajes son **cascanueces** con el uniforme del color de su equipo, cuenta con música de fondo MP3 (`musica/musica menu.mp3` y `musica/escenario 1.mp3`), **5 escenarios únicos** y tienda-almanaque de cartas.
 
 ## Controles
-| | Alumno 1 | Alumno 2 (o IA UNSA) |
-|---|---|---|
-| Mover | W A S D | Flechas (o IA automática en 1P) |
-| Poner bomba | ESPACIO | ENTER |
-| Detonar Bomba Reloj | E / Shift Izq | Shift Der / M |
+| | Jugador 1 | Jugador 2 | Jugador 3 | Jugador 4 |
+|---|---|---|---|---|
+| Mover | W A S D | Flechas | I J K L | Num 8 4 5 6 |
+| Poner bomba | ESPACIO | ENTER | U | Num 0 |
+| Detonar Bomba Reloj | E / Shift Izq | Shift Der / M | O | Num 1 |
 
-`F11` alterna pantalla completa / ventana · `T` abre el Almanaque-Tienda en partida · `P` pausa · `ESC` vuelve al menú · gana el **mejor de 5** (3 rondas).
+`F11` alterna pantalla completa / ventana · `T` abre el Almanaque-Tienda en partida · `P` pausa · `ESC` vuelve al menú.
 
-**Modo vs IA (`BotController`):** puedes jugar solo contra la IA UNSA (que caza al Jugador 1, abre camino con bombas y esquiva explosiones) o en modo local para 2 jugadores.
+**Configurar partida (`Jugar`):** al pulsar **Jugar** se abre el submenú para elegir rival (**Contra IA** o **Contra Humanos**), **2 a 4 jugadores**, **escenario (1–5)** y **rondas impares (`1, 3, 5, 7, 9`)**; gana quien gane más rondas (con desempate si es necesario).
+
+**Los 5 escenarios:**
+1. **Aula Clásica:** el tablero tradicional sin variaciones ambientales.
+2. **Ojos que Vigilan:** reflectores en movimiento; cuando uno fija a un cascanueces, el resto se oscurece 40% y si se mueve mientras es vigilado, muere.
+3. **Lluvia de Regalos:** regalos explosivos caen del cielo en oleadas.
+4. **Lago Congelado:** suelo de hielo donde los cascanueces se deslizan una casilla extra al frenar.
+5. **Medianoche:** a los 35 s los muros comienzan a cerrarse en espiral aplastando todo a su paso.
+
+**Música:** `musica/musica menu.mp3` suena en bucle en los menús y `musica/escenario 1.mp3` en el escenario 1 (los escenarios 2–5 usan `musica/escenario N.mp3` si existe, o `escenario 1.mp3` por defecto).
 
 **Empujar bombas (Patada):** no se tiene al inicio; al recoger el poder **Patada** de los libros destruidos puedes empujar bombas caminando hacia ellas para que salgan deslizándose.
 

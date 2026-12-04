@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include <SFML/Graphics.hpp>
+#include "core/Config.hpp"
 #include "core/EventBus.hpp"
 
 namespace bm {
@@ -19,10 +20,10 @@ public:
     void draw(sf::RenderTarget& target, const sf::Font* font) const;
 
     float hudFlash(int id) const {
-        return (id >= 0 && id < 2) ? hudFlash_[static_cast<std::size_t>(id)] : 0.f;
+        return (id >= 0 && id < cfg::kMaxPlayers) ? hudFlash_[static_cast<std::size_t>(id)] : 0.f;
     }
     sf::Color hudFlashColor(int id) const {
-        return (id >= 0 && id < 2) ? hudColor_[static_cast<std::size_t>(id)] : sf::Color::White;
+        return (id >= 0 && id < cfg::kMaxPlayers) ? hudColor_[static_cast<std::size_t>(id)] : sf::Color::White;
     }
 
 private:
@@ -60,8 +61,9 @@ private:
     std::vector<FloatText> texts_;
     float boardFlash_{0.f};
     sf::Color boardFlashColor_{sf::Color::White};
-    std::array<float, 2> hudFlash_{};
-    std::array<sf::Color, 2> hudColor_{sf::Color::White, sf::Color::White};
+    std::array<float, cfg::kMaxPlayers> hudFlash_{};
+    std::array<sf::Color, cfg::kMaxPlayers> hudColor_{
+        sf::Color::White, sf::Color::White, sf::Color::White, sf::Color::White};
     EventBus::Subscription sub_;
 };
 

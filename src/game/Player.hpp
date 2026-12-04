@@ -33,6 +33,7 @@ public:
     const std::string& name() const { return name_; }
     const PlayerStats& stats() const { return stats_; }
     bool isAlive() const { return alive_; }
+    bool isMoving() const { return progress_ < 1.f; }
     void kill() { alive_ = false; }
     bool isShielded() const { return shieldTime_ > 0.f; }
 
@@ -85,6 +86,7 @@ private:
     bool canKick_{false};
     Direction desired_{Direction::None};
     Direction facing_{Direction::Down};
+    Direction slideDir_{Direction::None};
     bool alive_{true};
     float shieldTime_{0.f};
     float animTime_{0.f};

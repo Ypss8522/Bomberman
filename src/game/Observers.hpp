@@ -4,12 +4,13 @@
 #include <string>
 #include <variant>
 #include <vector>
+#include "core/Config.hpp"
 #include "core/EventBus.hpp"
 #include "ui/Ui.hpp"
 
 namespace bm {
 
-// OBSERVER #1: lleva el marcador de rondas ganadas. No conoce al mundo, solo escucha eventos.
+// OBSERVER #1: lleva el marcador de rondas ganadas (hasta 4 jugadores).
 class Scoreboard {
 public:
     explicit Scoreboard(EventBus& bus)
@@ -18,30 +19,34 @@ public:
     Scoreboard& operator=(const Scoreboard&) = delete;
 
     int wins(int playerId) const {
-        return (playerId >= 0 && playerId < 2) ? wins_[static_cast<std::size_t>(playerId)] : 0;
+        return (playerId >= 0 && playerId < cfg::kMaxPlayers) ? wins_[static_cast<std::size_t>(playerId)] : 0;
     }
 
 private:
     void onEvent(const GameEvent& e) {
         std::visit(Overloaded{
                        [this](const RoundEnded& r) {
-                           if (r.winner >= 0 && r.winner < 2) ++wins_[static_cast<std::size_t>(r.winner)];
+                           if (r.winner >= 0 && r.winner < cfg::kMaxPlayers) {
+                               ++wins_[static_cast<std::size_t>(r.winner)];
+                           }
                        },
                        [](const auto&) {}},
                    e);
     }
 
-    std::array<int, 2> wins_{};
+    std::array<int, cfg::kMaxPlayers> wins_{};
     EventBus::Subscription sub_;
 };
 
-// OBSERVER #2: mensajes temporales en pantalla ("Alumno 1: Alcance +1", compras, etc.).
+// OBSERVER #2: mensajes temporales en pantalla.
 class MessageFeed {
 public:
     explicit MessageFeed(EventBus& bus)
         : sub_(bus.subscribe([this](const GameEvent& e) { onEvent(e); })) {}
     MessageFeed(const MessageFeed&) = delete;
     MessageFeed& operator=(const MessageFeed&) = delete;
+
+    void setNames(std::array<std::string, cfg::kMaxPlayers> names) { names_ = std::move(names); }
 
     void update(float dt) {
         for (auto& m : messages_) m.ttl -= dt;
@@ -68,6 +73,11 @@ private:
         float ttl;
     };
 
+    std::string playerName(int id) const {
+        if (id >= 0 && id < cfg::kMaxPlayers) return names_[static_cast<std::size_t>(id)];
+        return "Jugador " + std::to_string(id + 1);
+    }
+
     void push(std::string text) {
         messages_.push_back({std::move(text), 3.5f});
         if (messages_.size() > 4) messages_.erase(messages_.begin());
@@ -76,22 +86,23 @@ private:
     void onEvent(const GameEvent& e) {
         std::visit(Overloaded{
                        [this](const PowerUpCollected& p) {
-                           push("Alumno " + std::to_string(p.player + 1) + ": " + p.name);
+                           push(playerName(p.player) + ": " + p.name);
                        },
                        [this](const CoinCollected& c) {
                            if (c.amount >= 2)
-                               push("Alumno " + std::to_string(c.player + 1) + ": Moneda doble (+2)");
+                               push(playerName(c.player) + ": Moneda doble (+2)");
                        },
                        [this](const CardPurchased& c) {
-                           push("Alumno " + std::to_string(c.player + 1) + " compro: " + c.cardName);
+                           push(playerName(c.player) + " desbloqueo: " + c.cardName);
                        },
                        [this](const PlayerDied& d) {
-                           push("Alumno " + std::to_string(d.player + 1) + " fue eliminado");
+                           push(playerName(d.player) + " fue eliminado");
                        },
                        [](const auto&) {}},
                    e);
     }
 
+    std::array<std::string, cfg::kMaxPlayers> names_{"Jugador 1", "Jugador 2", "Jugador 3", "Jugador 4"};
     std::vector<Message> messages_;
     EventBus::Subscription sub_;
 };

@@ -28,6 +28,8 @@ inline constexpr double kPowerUpChance = 0.32;  // probabilidad de que un bloque
 inline constexpr float kShieldTime = 6.0f;
 inline constexpr int kWinsNeeded = 3;           // mejor de 5
 inline constexpr float kRoundEndDelay = 2.5f;
+inline constexpr float kMusicVolume = 45.f;
+inline constexpr int kMaxPlayers = 4;
 
 // ---- Economía y tienda ----
 inline constexpr int kStartCoins = 0;
@@ -52,6 +54,8 @@ inline const sf::Color kPisoA{58, 52, 64};
 inline const sf::Color kPisoB{50, 44, 56};
 inline const sf::Color kAlumno1{196, 38, 62};
 inline const sf::Color kAlumno2{235, 235, 240};
+inline const sf::Color kAlumno3{70, 170, 95};
+inline const sf::Color kAlumno4{70, 120, 215};
 
 inline sf::Vector2f tileCenter(Point p) {
     return {(static_cast<float>(p.x) + 0.5f) * static_cast<float>(kTile),

@@ -48,7 +48,7 @@ void PickupEffects::onEvent(const GameEvent& e) {
                            boardFlashColor_ = col;
                        }
 
-                       if (p.player >= 0 && p.player < 2) {
+                       if (p.player >= 0 && p.player < cfg::kMaxPlayers) {
                            hudFlash_[static_cast<std::size_t>(p.player)] = 0.8f;
                            hudColor_[static_cast<std::size_t>(p.player)] = col;
                        }

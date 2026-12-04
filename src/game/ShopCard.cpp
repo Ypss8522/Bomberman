@@ -455,10 +455,10 @@ void drawCardArtwork(sf::RenderTarget& target, CardId id, sf::Vector2f c, float 
 
 // ---------------- AlmanacView ----------------
 
-void AlmanacView::open(Mode mode, bool vsAI) {
+void AlmanacView::open(Mode mode, int humanBuyers) {
     open_ = true;
     mode_ = mode;
-    vsAI_ = vsAI;
+    humanBuyers_ = std::clamp(humanBuyers, 0, cfg::kMaxPlayers);
     selected_ = 0;
     activeBuyer_ = 0;
     purchaseFlash_ = 0.f;
@@ -495,19 +495,18 @@ sf::FloatRect AlmanacView::closeButtonRect() {
     return {o.x + 844.f, o.y + 706.f, 220.f, 52.f};
 }
 
-sf::FloatRect AlmanacView::playerTabRect(int playerIdx, bool vsAI) {
+sf::FloatRect AlmanacView::playerTabRect(int playerIdx) {
     const sf::Vector2f o = panelOrigin();
-    if (vsAI) return {o.x + 36.f, o.y + 700.f, 300.f, 54.f};
-    return (playerIdx == 0) ? sf::FloatRect{o.x + 36.f, o.y + 700.f, 250.f, 54.f}
-                            : sf::FloatRect{o.x + 300.f, o.y + 700.f, 250.f, 54.f};
+    return {o.x + 36.f + static_cast<float>(playerIdx) * 200.f, o.y + 700.f, 190.f, 54.f};
 }
 
-void AlmanacView::tryBuy(int buyer, std::array<PlayerLoadout, 2>* loadouts, UnlockedBonuses* unlocked,
-                         World* world, EventBus* bus) {
-    if (mode_ != Mode::Shop || !loadouts || !unlocked) return;
+void AlmanacView::tryBuy(int buyer, std::array<PlayerLoadout, cfg::kMaxPlayers>* loadouts,
+                         UnlockedBonuses* unlocked, World* world, EventBus* bus) {
+    if (mode_ != Mode::Shop || !loadouts || !unlocked || humanBuyers_ <= 0) return;
 
+    const int safeBuyer = (buyer >= 0 && buyer < humanBuyers_) ? buyer : 0;
     const CardDef& card = allCards()[static_cast<std::size_t>(selected_)];
-    const std::string pName = "Alumno " + std::to_string(buyer + 1);
+    const std::string pName = "J" + std::to_string(safeBuyer + 1);
 
     if (card.basic) {
         feedback_ = "Poder basico: ya aparece en los libros.";
@@ -521,7 +520,7 @@ void AlmanacView::tryBuy(int buyer, std::array<PlayerLoadout, 2>* loadouts, Unlo
         return;
     }
 
-    PlayerLoadout& loadout = (*loadouts)[static_cast<std::size_t>(buyer)];
+    PlayerLoadout& loadout = (*loadouts)[static_cast<std::size_t>(safeBuyer)];
     if (loadout.coins < card.cost) {
         feedback_ = pName + " necesita " + std::to_string(card.cost) + " monedas para " + card.name + ".";
         feedbackColor_ = sf::Color(240, 100, 105);
@@ -530,12 +529,12 @@ void AlmanacView::tryBuy(int buyer, std::array<PlayerLoadout, 2>* loadouts, Unlo
 
     loadout.coins -= card.cost;
     if (world) {
-        if (Player* live = world->playerById(buyer)) live->spendCoins(card.cost);
+        if (Player* live = world->playerById(safeBuyer)) live->spendCoins(card.cost);
     }
 
     unlockCard(*unlocked, card.id);
     if (world) world->setUnlockedBonuses(*unlocked);
-    if (bus) bus->publish(CardPurchased{buyer, card.name, card.cost});
+    if (bus) bus->publish(CardPurchased{safeBuyer, card.name, card.cost});
 
     feedback_ = pName + " desbloqueo " + card.name + " en los libros!";
     feedbackColor_ = sf::Color(135, 240, 165);
@@ -543,7 +542,7 @@ void AlmanacView::tryBuy(int buyer, std::array<PlayerLoadout, 2>* loadouts, Unlo
     purchaseFlashIdx_ = selected_;
 }
 
-void AlmanacView::handleEvent(const sf::Event& e, std::array<PlayerLoadout, 2>* loadouts,
+void AlmanacView::handleEvent(const sf::Event& e, std::array<PlayerLoadout, cfg::kMaxPlayers>* loadouts,
                               UnlockedBonuses* unlocked, World* world, EventBus* bus) {
     if (!open_) return;
 
@@ -562,14 +561,12 @@ void AlmanacView::handleEvent(const sf::Event& e, std::array<PlayerLoadout, 2>* 
             }
         }
         if (mode_ == Mode::Shop) {
-            if (!vsAI_) {
-                for (int p = 0; p < 2; ++p) {
-                    if (playerTabRect(p, false).contains(mp)) {
-                        activeBuyer_ = p;
-                        feedback_ = "Comprando para Alumno " + std::to_string(p + 1) + ".";
-                        feedbackColor_ = cfg::kDorado;
-                        return;
-                    }
+            for (int p = 0; p < humanBuyers_; ++p) {
+                if (playerTabRect(p).contains(mp)) {
+                    activeBuyer_ = p;
+                    feedback_ = "Comprando para J" + std::to_string(p + 1) + ".";
+                    feedbackColor_ = cfg::kDorado;
+                    return;
                 }
             }
             if (actionButtonRect().contains(mp)) {
@@ -603,12 +600,18 @@ void AlmanacView::handleEvent(const sf::Event& e, std::array<PlayerLoadout, 2>* 
             if (mode_ == Mode::Shop) tryBuy(0, loadouts, unlocked, world, bus);
             break;
         case sf::Keyboard::Return:
-            if (mode_ == Mode::Shop) tryBuy(vsAI_ ? 0 : 1, loadouts, unlocked, world, bus);
+            if (mode_ == Mode::Shop) tryBuy(humanBuyers_ >= 2 ? 1 : 0, loadouts, unlocked, world, bus);
+            break;
+        case sf::Keyboard::U:
+            if (mode_ == Mode::Shop) tryBuy(humanBuyers_ >= 3 ? 2 : 0, loadouts, unlocked, world, bus);
+            break;
+        case sf::Keyboard::Numpad0:
+            if (mode_ == Mode::Shop) tryBuy(humanBuyers_ >= 4 ? 3 : 0, loadouts, unlocked, world, bus);
             break;
         case sf::Keyboard::Tab:
-            if (mode_ == Mode::Shop && !vsAI_) {
-                activeBuyer_ = 1 - activeBuyer_;
-                feedback_ = "Comprando para Alumno " + std::to_string(activeBuyer_ + 1) + ".";
+            if (mode_ == Mode::Shop && humanBuyers_ > 1) {
+                activeBuyer_ = (activeBuyer_ + 1) % humanBuyers_;
+                feedback_ = "Comprando para J" + std::to_string(activeBuyer_ + 1) + ".";
                 feedbackColor_ = cfg::kDorado;
             }
             break;
@@ -628,8 +631,8 @@ void AlmanacView::handleEvent(const sf::Event& e, std::array<PlayerLoadout, 2>* 
 }
 
 void AlmanacView::draw(sf::RenderTarget& target, const sf::Font* font,
-                       const std::array<PlayerLoadout, 2>* loadouts, const UnlockedBonuses* unlocked,
-                       sf::Vector2i mousePos) const {
+                       const std::array<PlayerLoadout, cfg::kMaxPlayers>* loadouts,
+                       const UnlockedBonuses* unlocked, sf::Vector2i mousePos) const {
     if (!open_) return;
 
     const sf::Vector2f o = panelOrigin();
@@ -683,8 +686,8 @@ void AlmanacView::draw(sf::RenderTarget& target, const sf::Font* font,
     ui::drawText(target, font, feedback_, 15, {o.x + 305.f, o.y + 612.f}, feedbackColor_, ui::Align::Center, true);
     const std::string help =
         (mode_ == Mode::Shop)
-            ? (vsAI_ ? "Flechas/WASD elegir | ESPACIO/ENTER desbloquear | T/ESC cerrar"
-                     : "Flechas/WASD elegir | ESPACIO (J1) / ENTER (J2) | TAB alumno | T/ESC cerrar")
+            ? (humanBuyers_ <= 1 ? "Flechas/WASD elegir | ESPACIO/ENTER desbloquear | T/ESC cerrar"
+                                 : "Flechas/WASD elegir | ESP/ENT/U/Num0 comprar | TAB alumno | T/ESC cerrar")
             : "Flechas/WASD o clic para ver cada poder   |   ESC volver";
     ui::drawText(target, font, help, 12, {o.x + 305.f, o.y + 648.f}, sf::Color(220, 215, 195), ui::Align::Center);
 
@@ -771,11 +774,12 @@ void AlmanacView::draw(sf::RenderTarget& target, const sf::Font* font,
 
     // Barra inferior: pestañas de monedas (en tienda) + botón cerrar
     if (mode_ == Mode::Shop && loadouts) {
-        const int tabCount = vsAI_ ? 1 : 2;
-        for (int p = 0; p < tabCount; ++p) {
-            const sf::FloatRect tr = playerTabRect(p, vsAI_);
+        const std::array<sf::Color, cfg::kMaxPlayers> pCols{
+            cfg::kAlumno1, cfg::kAlumno2, cfg::kAlumno3, cfg::kAlumno4};
+        for (int p = 0; p < humanBuyers_; ++p) {
+            const sf::FloatRect tr = playerTabRect(p);
             const bool isActive = (activeBuyer_ == p);
-            const sf::Color pCol = (p == 0) ? cfg::kAlumno1 : cfg::kAlumno2;
+            const sf::Color pCol = pCols[static_cast<std::size_t>(p)];
 
             sf::RectangleShape tab({tr.width, tr.height});
             tab.setPosition(tr.left, tr.top);
@@ -785,12 +789,12 @@ void AlmanacView::draw(sf::RenderTarget& target, const sf::Font* font,
             target.draw(tab);
 
             const std::string pLabel =
-                "Alumno " + std::to_string(p + 1) + (!vsAI_ && isActive ? " *" : "");
+                "J" + std::to_string(p + 1) + (humanBuyers_ > 1 && isActive ? " *" : "");
             ui::drawText(target, font, pLabel, 16, {tr.left + 14.f, tr.top + 16.f}, pCol, ui::Align::Left, true);
 
-            ui::drawCoinIcon(target, font, {tr.left + tr.width - 72.f, tr.top + 27.f}, 11.f, animTime_, 1);
+            ui::drawCoinIcon(target, font, {tr.left + tr.width - 64.f, tr.top + 27.f}, 11.f, animTime_, 1);
             ui::drawText(target, font, std::to_string((*loadouts)[static_cast<std::size_t>(p)].coins), 18,
-                         {tr.left + tr.width - 52.f, tr.top + 15.f}, cfg::kDorado, ui::Align::Left, true);
+                         {tr.left + tr.width - 44.f, tr.top + 15.f}, cfg::kDorado, ui::Align::Left, true);
         }
     }
 

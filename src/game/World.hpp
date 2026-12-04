@@ -25,13 +25,15 @@ struct PlayerSpec {
 // El "modelo" del juego: mapa + entidades + reglas. No sabe nada de ventanas ni teclado.
 class World {
 public:
-    World(EventBus& bus, const std::vector<PlayerSpec>& specs, UnlockedBonuses unlocked = {});
+    World(EventBus& bus, const std::vector<PlayerSpec>& specs, UnlockedBonuses unlocked = {},
+          MapTheme theme = classicMapTheme(), bool iceFloor = false);
 
     void update(float dt);
     void draw(sf::RenderTarget& target) const;
 
     void setUnlockedBonuses(const UnlockedBonuses& unlocked) { unlocked_ = unlocked; }
     const UnlockedBonuses& unlockedBonuses() const { return unlocked_; }
+    bool isIceFloor() const { return iceFloor_; }
 
     // Consultas
     Player* playerById(int id) const;
@@ -48,6 +50,11 @@ public:
     // Acciones: lanzan InvalidActionException si no se pueden ejecutar.
     void placeBomb(Player& player);
     void detonateClockBombs(Player& player);
+
+    // Eventos de escenario
+    void spawnHazardBomb(Point p, int range, float fuse);
+    void crushTile(Point p);
+    bool eliminatePlayer(int id);
 
     bool isRoundOver() const { return aliveCount() <= 1; }
     int winnerId() const;  // -1 si hubo empate
@@ -69,6 +76,7 @@ private:
     EventBus& bus_;
     Map map_;
     UnlockedBonuses unlocked_;
+    bool iceFloor_{false};
     std::vector<std::unique_ptr<Player>> players_;
     std::vector<std::unique_ptr<Bomb>> bombs_;
     std::vector<std::unique_ptr<Flame>> flames_;

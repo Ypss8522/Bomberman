@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include <SFML/Graphics.hpp>
+#include "core/Config.hpp"
 #include "core/EventBus.hpp"
 #include "game/Player.hpp"
 #include "game/PowerUp.hpp"
@@ -51,28 +52,29 @@ class AlmanacView {
 public:
     enum class Mode { Catalog, Shop };
 
-    void open(Mode mode, bool vsAI);
+    void open(Mode mode, int humanBuyers = 1);
     void close() { open_ = false; }
     bool isOpen() const { return open_; }
 
-    void handleEvent(const sf::Event& event, std::array<PlayerLoadout, 2>* loadouts,
+    void handleEvent(const sf::Event& event, std::array<PlayerLoadout, cfg::kMaxPlayers>* loadouts,
                        UnlockedBonuses* unlocked, World* world, EventBus* bus);
     void update(float dt);
-    void draw(sf::RenderTarget& target, const sf::Font* font, const std::array<PlayerLoadout, 2>* loadouts,
-              const UnlockedBonuses* unlocked, sf::Vector2i mousePos) const;
+    void draw(sf::RenderTarget& target, const sf::Font* font,
+              const std::array<PlayerLoadout, cfg::kMaxPlayers>* loadouts, const UnlockedBonuses* unlocked,
+              sf::Vector2i mousePos) const;
 
 private:
-    void tryBuy(int buyer, std::array<PlayerLoadout, 2>* loadouts, UnlockedBonuses* unlocked, World* world,
-                EventBus* bus);
+    void tryBuy(int buyer, std::array<PlayerLoadout, cfg::kMaxPlayers>* loadouts, UnlockedBonuses* unlocked,
+                World* world, EventBus* bus);
 
     static sf::FloatRect packetRect(std::size_t idx);
     static sf::FloatRect actionButtonRect();
     static sf::FloatRect closeButtonRect();
-    static sf::FloatRect playerTabRect(int playerIdx, bool vsAI);
+    static sf::FloatRect playerTabRect(int playerIdx);
 
     bool open_{false};
     Mode mode_{Mode::Catalog};
-    bool vsAI_{false};
+    int humanBuyers_{1};
     int selected_{0};
     int activeBuyer_{0};
     std::string feedback_;

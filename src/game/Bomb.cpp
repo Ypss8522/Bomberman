@@ -39,7 +39,7 @@ void Bomb::update(float dt, World& world) {
 }
 
 bool Bomb::kick(Direction dir, World& world) {
-    if (dir == Direction::None || isSliding()) return false;
+    if (opts_.hazard || dir == Direction::None || isSliding()) return false;
     if (!world.canBombEnter(tile_ + toVector(dir), this)) return false;
     slide_ = dir;
     lookDir_ = dir;
@@ -50,6 +50,63 @@ bool Bomb::kick(Direction dir, World& world) {
 void Bomb::draw(sf::RenderTarget& target) const {
     const float k = static_cast<float>(cfg::kTile) / 48.f;
     const sf::Vector2f c = visualCenter();
+
+    if (opts_.hazard) {
+        const float ratio = std::clamp(fuse_ / std::max(0.05f, totalFuse_), 0.f, 1.f);
+        const float dropProg = 1.f - ratio;
+
+        // Marcador rojo pulsante sobre la casilla destino
+        const float ringR = (15.f + 3.f * std::sin(age_ * 14.f)) * k;
+        sf::CircleShape marker(ringR);
+        marker.setOrigin(ringR, ringR);
+        marker.setPosition(c);
+        marker.setFillColor(sf::Color(220, 35, 50, 55));
+        marker.setOutlineThickness(2.2f * k);
+        marker.setOutlineColor(sf::Color(255, 75, 85, 220));
+        target.draw(marker);
+
+        // Sombra que crece al acercarse el regalo
+        const float shadowR = (4.f + 11.f * dropProg) * k;
+        sf::CircleShape shadow(shadowR);
+        shadow.setOrigin(shadowR, shadowR);
+        shadow.setScale(1.2f, 0.45f);
+        shadow.setPosition(c.x, c.y + 13.f * k);
+        shadow.setFillColor(sf::Color(0, 0, 0, static_cast<sf::Uint8>(60.f + 90.f * dropProg)));
+        target.draw(shadow);
+
+        // Caja de regalo roja con lazo dorado cayendo desde arriba
+        const sf::Vector2f giftPos(c.x, c.y - ratio * 220.f);
+        const float boxSize = 26.f * k;
+        sf::RectangleShape box({boxSize, boxSize});
+        box.setOrigin(boxSize * 0.5f, boxSize * 0.5f);
+        box.setPosition(giftPos);
+        box.setFillColor(sf::Color(200, 35, 50));
+        box.setOutlineThickness(1.8f * k);
+        box.setOutlineColor(sf::Color(40, 14, 18));
+        target.draw(box);
+
+        sf::RectangleShape ribbonV({5.f * k, boxSize});
+        ribbonV.setOrigin(2.5f * k, boxSize * 0.5f);
+        ribbonV.setPosition(giftPos);
+        ribbonV.setFillColor(cfg::kDorado);
+        target.draw(ribbonV);
+
+        sf::RectangleShape ribbonH({boxSize, 5.f * k});
+        ribbonH.setOrigin(boxSize * 0.5f, 2.5f * k);
+        ribbonH.setPosition(giftPos);
+        ribbonH.setFillColor(cfg::kDorado);
+        target.draw(ribbonH);
+
+        sf::CircleShape bow(3.5f * k);
+        bow.setOrigin(3.5f * k, 3.5f * k);
+        bow.setFillColor(cfg::kDorado);
+        bow.setPosition(giftPos.x - 4.f * k, giftPos.y - boxSize * 0.5f - 2.f * k);
+        target.draw(bow);
+        bow.setPosition(giftPos.x + 4.f * k, giftPos.y - boxSize * 0.5f - 2.f * k);
+        target.draw(bow);
+        return;
+    }
+
     const float pulse = 1.f + 0.08f * std::sin(age_ * 9.f);
     const float r = 15.f * k * pulse;
     const bool warning = fuse_ < 0.8f && static_cast<int>(age_ * 10.f) % 2 == 0;

@@ -26,10 +26,13 @@ void removeExpired(Vec& v) {
 
 }  // namespace
 
-World::World(EventBus& bus, const std::vector<PlayerSpec>& specs, UnlockedBonuses unlocked)
+World::World(EventBus& bus, const std::vector<PlayerSpec>& specs, UnlockedBonuses unlocked, MapTheme theme,
+             bool iceFloor)
     : bus_(bus),
       map_(Map::generate(cfg::kCols, cfg::kRows, spawnPoints(specs), cfg::kBlockDensity)),
-      unlocked_(unlocked) {
+      unlocked_(unlocked),
+      iceFloor_(iceFloor) {
+    map_.setTheme(theme);
     for (const auto& s : specs) {
         auto p = std::make_unique<Player>(s.id, s.name, s.spawn, s.color);
         p->applyLoadout(s.loadout);
@@ -232,6 +235,46 @@ void World::detonateClockBombs(Player& player) {
         }
     }
     if (!triggered) throw InvalidActionException("no tienes bombas reloj activas");
+}
+
+void World::spawnHazardBomb(Point p, int range, float fuse) {
+    if (!map_.inBounds(p)) return;
+    if (Bomb* existing = bombAt(p)) {
+        existing->detonateNow();
+        return;
+    }
+    bombs_.push_back(std::make_unique<Bomb>(p, -1, range, BombOptions{false, false, false, true}, fuse));
+}
+
+void World::crushTile(Point p) {
+    if (!map_.inBounds(p) || map_.at(p) == Tile::Wall) return;
+    map_.set(p, Tile::Wall);
+
+    for (auto& b : bombs_) {
+        if (!b->isExpired() && b->tile() == p) b->expire();
+    }
+    for (auto& pu : powerUps_) {
+        if (!pu->isExpired() && pu->tile() == p) pu->expire();
+    }
+    for (auto& c : coins_) {
+        if (!c->isExpired() && c->tile() == p) c->expire();
+    }
+    for (auto& pl : players_) {
+        if (pl->isAlive() && pl->tile() == p) {
+            pl->kill();
+            Logger::instance().info(pl->name() + " fue aplastado al caer la medianoche");
+            bus_.publish(PlayerDied{pl->id()});
+        }
+    }
+}
+
+bool World::eliminatePlayer(int id) {
+    Player* pl = playerById(id);
+    if (!pl || !pl->isAlive() || pl->isShielded()) return false;
+    pl->kill();
+    Logger::instance().info(pl->name() + " fue eliminado");
+    bus_.publish(PlayerDied{pl->id()});
+    return true;
 }
 
 // ---------------- explosiones ----------------

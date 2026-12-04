@@ -1,12 +1,25 @@
 #pragma once
 #include <string>
 #include <vector>
+#include <SFML/Graphics/Color.hpp>
 #include <SFML/Graphics/RenderTarget.hpp>
 #include "core/Point.hpp"
 
 namespace bm {
 
 enum class Tile { Empty, Wall, Block };
+
+struct MapTheme {
+    sf::Color floorA;
+    sf::Color floorB;
+    sf::Color wall;
+    sf::Color wallTrim;
+    sf::Color block;
+    sf::Color blockEdge;
+    sf::Color blockSpine;
+};
+
+MapTheme classicMapTheme();
 
 class Map {
 public:
@@ -23,6 +36,9 @@ public:
     void set(Point p, Tile t);         // idem
     bool isSolid(Point p) const;       // fuera del tablero también cuenta como sólido
 
+    void setTheme(const MapTheme& theme) { theme_ = theme; }
+    const MapTheme& theme() const { return theme_; }
+
     void draw(sf::RenderTarget& target) const;
 
 private:
@@ -32,6 +48,7 @@ private:
     int cols_;
     int rows_;
     std::vector<Tile> tiles_;
+    MapTheme theme_;
 };
 
 }  // namespace bm

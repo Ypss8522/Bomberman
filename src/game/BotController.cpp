@@ -340,21 +340,44 @@ Direction findBreachDirectionToEnemy(const Player& ai, const World& world, const
 
 }  // namespace
 
-void BotController::update(float dt, Player& ai, World& world) {
+void BotController::update(float dt, Player& ai, World& world, bool frozen) {
     if (!ai.isAlive()) return;
     bombCooldown_ = std::max(0.f, bombCooldown_ - dt);
 
-    const Player* enemy = world.playerById(0);
+    if (frozen) {
+        MoveCommand{Direction::None}.execute(ai, world);
+        return;
+    }
+
+    // Elegir objetivo: el oponente vivo más cercano, priorizando al Jugador 1 si está a <= distMin + 4.
+    const Player* enemy = nullptr;
+    int nearestDist = std::numeric_limits<int>::max();
+    for (const auto& pl : world.players()) {
+        if (!pl->isAlive() || pl->id() == ai.id()) continue;
+        const int d = manhattan(ai.tile(), pl->tile());
+        if (d < nearestDist) {
+            nearestDist = d;
+            enemy = pl.get();
+        }
+    }
+    if (const Player* p0 = world.playerById(0); p0 && p0->isAlive() && p0->id() != ai.id()) {
+        if (manhattan(ai.tile(), p0->tile()) <= nearestDist + 4) enemy = p0;
+    }
+
     const std::vector<float> danger = computeDangerMap(world);
     const int cols = world.map().cols();
 
-    // 1) Si tiene Bomba Reloj activa y alcanza al jugador sin matarse, detonar al instante.
-    if (enemy && enemy->isAlive() && ai.hasClockBomb()) {
+    // 1) Si tiene Bomba Reloj activa y alcanza a cualquier rival sin matarse, detonar al instante.
+    if (ai.hasClockBomb()) {
         bool enemyHit = false;
         bool selfDanger = false;
         for (const auto& b : world.bombs()) {
             if (b->isExpired() || b->owner() != ai.id() || !b->isClockBomb()) continue;
-            if (bombHitsTarget(world, *b, enemy->tile())) enemyHit = true;
+            for (const auto& pl : world.players()) {
+                if (pl->isAlive() && pl->id() != ai.id() && bombHitsTarget(world, *b, pl->tile())) {
+                    enemyHit = true;
+                }
+            }
             if (!ai.isShielded() && bombHitsTarget(world, *b, ai.tile())) selfDanger = true;
         }
         if (enemyHit && !selfDanger) {
@@ -372,9 +395,16 @@ void BotController::update(float dt, Player& ai, World& world) {
     const bool canDropBomb = bombCooldown_ <= 0.f && world.bombsOf(ai.id()) < ai.stats().maxBombs &&
                              world.map().at(ai.tile()) == Tile::Empty && world.bombAt(ai.tile()) == nullptr;
 
-    // 3) Ataque directo para matar al Jugador 1 cuando hay tiro o cercanía y ruta de escape segura.
-    if (enemy && enemy->isAlive() && canDropBomb) {
-        const bool threaten = hasDirectShot(ai, world, enemy->tile()) || manhattan(ai.tile(), enemy->tile()) <= 2;
+    // 3) Ataque directo cuando hay tiro al objetivo o cualquier rival está a distancia <= 2.
+    if (enemy && canDropBomb) {
+        bool closeEnemy = false;
+        for (const auto& pl : world.players()) {
+            if (pl->isAlive() && pl->id() != ai.id() && manhattan(ai.tile(), pl->tile()) <= 2) {
+                closeEnemy = true;
+                break;
+            }
+        }
+        const bool threaten = hasDirectShot(ai, world, enemy->tile()) || closeEnemy;
         if (threaten && canEscapeAfterBomb(ai, world, danger)) {
             PlaceBombCommand{}.execute(ai, world);
             bombCooldown_ = 0.25f;

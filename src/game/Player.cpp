@@ -23,16 +23,31 @@ void Player::update(float dt, World& world) {
 
     // progress_ hace de "enfriamiento": no se puede dar otro paso hasta llegar a la casilla.
     progress_ = std::min(1.f, progress_ + dt * stats_.speed);
-    if (desired_ == Direction::None || progress_ < 1.f) return;
+    if (progress_ < 1.f) return;
+
+    if (desired_ == Direction::None) {
+        if (world.isIceFloor() && slideDir_ != Direction::None) {
+            const Point next = tile_ + toVector(slideDir_);
+            slideDir_ = Direction::None;
+            if (!world.bombAt(next) && world.canWalkFor(next, *this)) stepTo(next);
+        }
+        return;
+    }
 
     facing_ = desired_;
     const Point next = tile_ + toVector(desired_);
 
     if (Bomb* bomb = world.bombAt(next)) {
         if (canKick_) bomb->kick(desired_, world);  // ¡empujar la bomba solo si tienes Patada!
+        slideDir_ = Direction::None;
         return;
     }
-    if (world.canWalkFor(next, *this)) stepTo(next);
+    if (world.canWalkFor(next, *this)) {
+        slideDir_ = desired_;
+        stepTo(next);
+    } else {
+        slideDir_ = Direction::None;
+    }
 }
 
 void Player::draw(sf::RenderTarget& target) const {
@@ -40,7 +55,6 @@ void Player::draw(sf::RenderTarget& target) const {
 }
 
 void Player::drawAt(sf::RenderTarget& target, sf::Vector2f c, float scale) const {
-    // Escala ampliada (1.18x) para que los personajes luzcan más anchos y detallados en el tablero.
     const float pop =
         (pickupFlash_ > 0.f) ? (1.f + 0.12f * std::sin((1.f - pickupFlash_ / 0.6f) * 3.14159f)) : 1.f;
     const float k = scale * 1.18f * pop * static_cast<float>(cfg::kTile) / 48.f;
@@ -49,11 +63,13 @@ void Player::drawAt(sf::RenderTarget& target, sf::Vector2f c, float scale) const
     const float bob = moving ? std::abs(stride) * 1.8f * k : std::sin(animTime_ * 3.f) * 0.6f * k;
     c.y -= bob;
 
-    const sf::Color outline(26, 16, 22);
-    const sf::Color skin(255, 218, 182);
-    const sf::Color skinShade(235, 186, 148);
-    const sf::Color sleeveColor = (id_ == 0) ? cfg::shade(shirt_, 0.78f) : sf::Color(200, 206, 220);
-    const sf::Color pantsColor(36, 40, 58);
+    const sf::Color outline(22, 14, 18);
+    const sf::Color woodSkin(250, 214, 178);
+    const sf::Color whiteFur(246, 244, 240);
+    const sf::Color jacketShade = cfg::shade(shirt_, 0.78f);
+    const sf::Color plumeColor(static_cast<sf::Uint8>(std::min(255, shirt_.r + 48)),
+                               static_cast<sf::Uint8>(std::min(255, shirt_.g + 48)),
+                               static_cast<sf::Uint8>(std::min(255, shirt_.b + 48)));
     const Point f = toVector(facing_);
     const float fx = static_cast<float>(f.x);
     const float fy = static_cast<float>(f.y);
@@ -85,268 +101,286 @@ void Player::drawAt(sf::RenderTarget& target, sf::Vector2f c, float scale) const
         target.draw(ring);
     }
 
-    // Sombra en el piso
-    sf::CircleShape shadow(16.f * k);
-    shadow.setOrigin(16.f * k, 16.f * k);
+    // 1. Sombra
+    sf::CircleShape shadow(15.f * k);
+    shadow.setOrigin(15.f * k, 15.f * k);
     shadow.setScale(1.1f, 0.42f);
-    shadow.setPosition(c.x, c.y + 19.5f * k + bob * 0.5f);
-    shadow.setFillColor(sf::Color(0, 0, 0, 80));
+    shadow.setPosition(c.x, c.y + 20.f * k + bob * 0.5f);
+    shadow.setFillColor(sf::Color(0, 0, 0, 85));
     target.draw(shadow);
 
-    auto drawBackpack = [&]() {
-        const float bx = c.x - fx * 9.5f * k;
-        const float by = c.y + 5.5f * k - fy * 6.f * k;
-        sf::RectangleShape pack({16.f * k, 17.f * k});
-        pack.setOrigin(8.f * k, 8.5f * k);
-        pack.setPosition(bx, by);
-        pack.setFillColor(cfg::kDorado);
-        pack.setOutlineThickness(1.5f * k);
-        pack.setOutlineColor(outline);
-        target.draw(pack);
-
-        sf::RectangleShape flap({16.f * k, 5.5f * k});
-        flap.setOrigin(8.f * k, 2.75f * k);
-        flap.setPosition(bx, by - 5.f * k);
-        flap.setFillColor(sf::Color(196, 146, 35));
-        flap.setOutlineThickness(1.2f * k);
-        flap.setOutlineColor(outline);
-        target.draw(flap);
-
-        sf::RectangleShape buckle({4.f * k, 3.5f * k});
-        buckle.setOrigin(2.f * k, 1.75f * k);
-        buckle.setPosition(bx, by - 1.5f * k);
-        buckle.setFillColor(cfg::kBlanco);
-        target.draw(buckle);
-    };
-
-    // Si mira hacia abajo o de lado, la mochila va detrás del torso
-    if (facing_ != Direction::Up) drawBackpack();
-
-    // Piernas + zapatillas con suela blanca
+    // 2. Botas negras con ribete dorado + 3. Pantalón blanco con franja de shirt_
     for (int side : {-1, 1}) {
-        const float footLift = (side < 0 ? stride : -stride) * 2.5f * k;
-        const float lx = c.x + static_cast<float>(side) * 6.5f * k;
-        const float ly = c.y + 12.f * k + footLift;
+        const float footLift = (side < 0 ? stride : -stride) * 2.4f * k;
+        const float lx = c.x + static_cast<float>(side) * 6.2f * k;
+        const float ly = c.y + 11.5f * k + footLift;
 
-        sf::RectangleShape leg({7.5f * k, 6.f * k});
-        leg.setOrigin(3.75f * k, 0.f);
-        leg.setPosition(lx, ly);
-        leg.setFillColor(pantsColor);
-        leg.setOutlineThickness(1.2f * k);
-        leg.setOutlineColor(outline);
-        target.draw(leg);
+        sf::RectangleShape pants({7.5f * k, 5.f * k});
+        pants.setOrigin(3.75f * k, 0.f);
+        pants.setPosition(lx, ly);
+        pants.setFillColor(whiteFur);
+        pants.setOutlineThickness(1.1f * k);
+        pants.setOutlineColor(outline);
+        target.draw(pants);
 
-        sf::RectangleShape shoe({9.f * k, 4.2f * k});
-        shoe.setOrigin(4.5f * k, 0.f);
-        shoe.setPosition(lx, ly + 4.5f * k);
-        shoe.setFillColor(id_ == 0 ? cfg::kGuindaOscuro : sf::Color(52, 62, 86));
-        shoe.setOutlineThickness(1.2f * k);
-        shoe.setOutlineColor(outline);
-        target.draw(shoe);
+        sf::RectangleShape pantStripe({1.8f * k, 4.6f * k});
+        pantStripe.setOrigin(0.9f * k, 0.f);
+        pantStripe.setPosition(lx + static_cast<float>(side) * 2.f * k, ly + 0.2f * k);
+        pantStripe.setFillColor(shirt_);
+        target.draw(pantStripe);
 
-        sf::RectangleShape sole({9.f * k, 1.6f * k});
-        sole.setOrigin(4.5f * k, 0.f);
-        sole.setPosition(lx, ly + 7.4f * k);
-        sole.setFillColor(cfg::kBlanco);
-        target.draw(sole);
+        sf::RectangleShape boot({8.5f * k, 4.8f * k});
+        boot.setOrigin(4.25f * k, 0.f);
+        boot.setPosition(lx, ly + 4.4f * k);
+        boot.setFillColor(sf::Color(24, 24, 30));
+        boot.setOutlineThickness(1.2f * k);
+        boot.setOutlineColor(outline);
+        target.draw(boot);
+
+        sf::RectangleShape trim({8.5f * k, 1.5f * k});
+        trim.setOrigin(4.25f * k, 0.f);
+        trim.setPosition(lx, ly + 4.4f * k);
+        trim.setFillColor(cfg::kDorado);
+        target.draw(trim);
     }
 
-    // Brazos y manos animadas
+    // 4. Brazos: manga shirt_, puño blanco y guante blanco balanceándose
     for (int side : {-1, 1}) {
         const float armSwing = (side < 0 ? -stride : stride) * 2.5f * k;
-        const float ax = c.x + static_cast<float>(side) * 14.f * k;
-        const float ay = c.y + 5.5f * k + armSwing;
+        const float ax = c.x + static_cast<float>(side) * 14.5f * k;
+        const float ay = c.y + 5.f * k + armSwing;
 
-        sf::RectangleShape arm({5.8f * k, 11.5f * k});
-        arm.setOrigin(2.9f * k, 5.75f * k);
-        arm.setPosition(ax, ay);
-        arm.setFillColor(sleeveColor);
-        arm.setOutlineThickness(1.3f * k);
-        arm.setOutlineColor(outline);
-        target.draw(arm);
+        sf::RectangleShape sleeve({5.8f * k, 9.5f * k});
+        sleeve.setOrigin(2.9f * k, 4.75f * k);
+        sleeve.setPosition(ax, ay - 0.5f * k);
+        sleeve.setFillColor(jacketShade);
+        sleeve.setOutlineThickness(1.2f * k);
+        sleeve.setOutlineColor(outline);
+        target.draw(sleeve);
 
-        sf::CircleShape hand(2.8f * k);
-        hand.setOrigin(2.8f * k, 2.8f * k);
-        hand.setPosition(ax, ay + 6.f * k);
-        hand.setFillColor(skin);
-        hand.setOutlineThickness(1.1f * k);
-        hand.setOutlineColor(outline);
-        target.draw(hand);
+        sf::RectangleShape cuff({6.2f * k, 2.6f * k});
+        cuff.setOrigin(3.1f * k, 1.3f * k);
+        cuff.setPosition(ax, ay + 4.2f * k);
+        cuff.setFillColor(whiteFur);
+        cuff.setOutlineThickness(0.9f * k);
+        cuff.setOutlineColor(outline);
+        target.draw(cuff);
+
+        sf::CircleShape glove(2.8f * k);
+        glove.setOrigin(2.8f * k, 2.8f * k);
+        glove.setPosition(ax, ay + 7.f * k);
+        glove.setFillColor(whiteFur);
+        glove.setOutlineThickness(1.f * k);
+        glove.setOutlineColor(outline);
+        target.draw(glove);
     }
 
-    // Torso / Casaca universitaria UNSA más amplia
-    sf::RectangleShape body({26.f * k, 18.f * k});
-    body.setOrigin(13.f * k, 9.f * k);
-    body.setPosition(c.x, c.y + 5.5f * k);
-    body.setFillColor(shirt_);
-    body.setOutlineThickness(1.6f * k);
-    body.setOutlineColor(outline);
-    target.draw(body);
+    // 5. Casaca militar shirt_ (26x18 k), hombreras doradas con 3 flecos, cinturón y botones
+    sf::RectangleShape jacket({26.f * k, 18.f * k});
+    jacket.setOrigin(13.f * k, 9.f * k);
+    jacket.setPosition(c.x, c.y + 5.f * k);
+    jacket.setFillColor(shirt_);
+    jacket.setOutlineThickness(1.5f * k);
+    jacket.setOutlineColor(outline);
+    target.draw(jacket);
 
-    // Sombreado inferior de la casaca + franja dorada
-    sf::RectangleShape shadeBand({25.f * k, 4.f * k});
-    shadeBand.setOrigin(12.5f * k, 2.f * k);
-    shadeBand.setPosition(c.x, c.y + 12.f * k);
-    shadeBand.setFillColor(cfg::shade(shirt_, 0.80f));
-    target.draw(shadeBand);
+    for (float sx : {-1.f, 1.f}) {
+        const float ex = c.x + sx * 12.f * k;
+        const float ey = c.y - 2.5f * k;
+        sf::RectangleShape epaulette({8.f * k, 4.f * k});
+        epaulette.setOrigin(4.f * k, 2.f * k);
+        epaulette.setPosition(ex, ey);
+        epaulette.setFillColor(cfg::kDorado);
+        epaulette.setOutlineThickness(1.f * k);
+        epaulette.setOutlineColor(outline);
+        target.draw(epaulette);
 
-    sf::RectangleShape stripe({25.f * k, 3.8f * k});
-    stripe.setOrigin(12.5f * k, 1.9f * k);
-    stripe.setPosition(c.x, c.y + 7.2f * k);
-    stripe.setFillColor(cfg::kDorado);
-    target.draw(stripe);
+        for (int fi = -1; fi <= 1; ++fi) {
+            sf::RectangleShape fringe({1.6f * k, 3.2f * k});
+            fringe.setOrigin(0.8f * k, 0.f);
+            fringe.setPosition(ex + static_cast<float>(fi) * 2.4f * k, ey + 2.f * k);
+            fringe.setFillColor(cfg::kDorado);
+            target.draw(fringe);
+        }
+    }
+
+    sf::RectangleShape belt({26.f * k, 3.6f * k});
+    belt.setOrigin(13.f * k, 1.8f * k);
+    belt.setPosition(c.x, c.y + 10.5f * k);
+    belt.setFillColor(whiteFur);
+    belt.setOutlineThickness(1.f * k);
+    belt.setOutlineColor(outline);
+    target.draw(belt);
 
     if (facing_ != Direction::Up) {
-        // Cuello, cierre e insignia UNSA
-        sf::RectangleShape collar({10.f * k, 3.2f * k});
-        collar.setOrigin(5.f * k, 1.6f * k);
-        collar.setPosition(c.x, c.y - 2.f * k);
-        collar.setFillColor(cfg::kBlanco);
-        target.draw(collar);
+        sf::RectangleShape buckle({5.2f * k, 4.2f * k});
+        buckle.setOrigin(2.6f * k, 2.1f * k);
+        buckle.setPosition(c.x, c.y + 10.5f * k);
+        buckle.setFillColor(cfg::kDorado);
+        buckle.setOutlineThickness(0.9f * k);
+        buckle.setOutlineColor(outline);
+        target.draw(buckle);
 
-        sf::RectangleShape zipper({1.6f * k, 14.f * k});
-        zipper.setOrigin(0.8f * k, 7.f * k);
-        zipper.setPosition(c.x, c.y + 6.5f * k);
-        zipper.setFillColor(sf::Color(225, 220, 215, 190));
-        target.draw(zipper);
-
-        sf::CircleShape crest(2.4f * k);
-        crest.setOrigin(2.4f * k, 2.4f * k);
-        crest.setPosition(c.x + 6.f * k, c.y + 2.2f * k);
-        crest.setFillColor(cfg::kGuinda);
-        crest.setOutlineThickness(0.9f * k);
-        crest.setOutlineColor(cfg::kDorado);
-        target.draw(crest);
-
-        // Tirantes de la mochila en los hombros
-        sf::RectangleShape strap({2.4f * k, 12.f * k});
-        strap.setOrigin(1.2f * k, 6.f * k);
-        strap.setFillColor(sf::Color(196, 146, 35));
-        strap.setPosition(c.x - 8.5f * k, c.y + 4.f * k);
-        target.draw(strap);
-        strap.setPosition(c.x + 8.5f * k, c.y + 4.f * k);
-        target.draw(strap);
+        for (int bi = 0; bi < 3; ++bi) {
+            sf::CircleShape btn(1.5f * k);
+            btn.setOrigin(1.5f * k, 1.5f * k);
+            btn.setPosition(c.x, c.y - 0.5f * k + static_cast<float>(bi) * 3.6f * k);
+            btn.setFillColor(cfg::kDorado);
+            btn.setOutlineThickness(0.6f * k);
+            btn.setOutlineColor(outline);
+            target.draw(btn);
+        }
     }
 
-    // Si mira hacia arriba, la mochila queda al frente (sobre su espalda)
-    if (facing_ == Direction::Up) drawBackpack();
-
-    // Orejas laterales
-    for (float sx : {-1.f, 1.f}) {
-        sf::CircleShape ear(3.2f * k);
-        ear.setOrigin(3.2f * k, 3.2f * k);
-        ear.setPosition(c.x + sx * 11.f * k, c.y - 9.f * k);
-        ear.setFillColor(skinShade);
-        ear.setOutlineThickness(1.2f * k);
-        ear.setOutlineColor(outline);
-        target.draw(ear);
-    }
-
-    // Cabeza más amplia
-    sf::CircleShape head(11.5f * k);
-    head.setOrigin(11.5f * k, 11.5f * k);
-    head.setPosition(c.x, c.y - 9.5f * k);
-    head.setFillColor(skin);
-    head.setOutlineThickness(1.6f * k);
+    // 6. Cabeza "de madera" rectangular 20x19 k
+    const sf::Vector2f headCenter(c.x, c.y - 10.5f * k);
+    sf::RectangleShape head({20.f * k, 19.f * k});
+    head.setOrigin(10.f * k, 9.5f * k);
+    head.setPosition(headCenter);
+    head.setFillColor(woodSkin);
+    head.setOutlineThickness(1.5f * k);
     head.setOutlineColor(outline);
     target.draw(head);
 
-    // Cabello base
-    const sf::Color hairColor = (id_ == 0) ? sf::Color(55, 34, 24) : sf::Color(30, 35, 52);
-    sf::RectangleShape hair({22.f * k, 6.5f * k});
-    hair.setOrigin(11.f * k, 3.25f * k);
-    hair.setPosition(c.x, c.y - 17.5f * k);
-    hair.setFillColor(hairColor);
-    hair.setOutlineThickness(1.2f * k);
-    hair.setOutlineColor(outline);
-    target.draw(hair);
-
-    // Detalles faciales cuando no da la espalda
     if (facing_ != Direction::Up) {
-        const float lookX = fx * 2.6f * k;
-        const float lookY = fy * 1.4f * k;
+        const float lookX = fx * 2.2f * k;
+        const float lookY = fy * 1.1f * k;
 
-        // Mejillas suaves
-        sf::CircleShape blush(2.f * k);
-        blush.setOrigin(2.f * k, 2.f * k);
-        blush.setFillColor(sf::Color(245, 130, 125, 115));
-        blush.setPosition(c.x + lookX - 6.2f * k, c.y - 6.f * k + lookY);
-        target.draw(blush);
-        blush.setPosition(c.x + lookX + 6.2f * k, c.y - 6.f * k + lookY);
-        target.draw(blush);
+        // Mejillas rosadas
+        sf::CircleShape cheek(2.2f * k);
+        cheek.setOrigin(2.2f * k, 2.2f * k);
+        cheek.setFillColor(sf::Color(242, 132, 138, 170));
+        cheek.setPosition(headCenter.x + lookX - 6.6f * k, headCenter.y + 0.5f * k + lookY);
+        target.draw(cheek);
+        cheek.setPosition(headCenter.x + lookX + 6.6f * k, headCenter.y + 0.5f * k + lookY);
+        target.draw(cheek);
 
-        // Ojos detallados (esclerótica, pupila, brillo y cejas)
+        // Ojos negros con brillo y cejas blancas
         for (float sx : {-1.f, 1.f}) {
-            const float ex = c.x + lookX + sx * 4.2f * k;
-            const float ey = c.y - 9.2f * k + lookY;
+            const float ex = headCenter.x + lookX + sx * 4.2f * k;
+            const float ey = headCenter.y - 3.6f * k + lookY;
 
-            sf::CircleShape sclera(2.6f * k);
-            sclera.setOrigin(2.6f * k, 2.6f * k);
-            sclera.setPosition(ex, ey);
-            sclera.setFillColor(sf::Color::White);
-            target.draw(sclera);
+            sf::CircleShape eye(2.2f * k);
+            eye.setOrigin(2.2f * k, 2.2f * k);
+            eye.setPosition(ex, ey);
+            eye.setFillColor(outline);
+            target.draw(eye);
 
-            sf::CircleShape pupil(1.5f * k);
-            pupil.setOrigin(1.5f * k, 1.5f * k);
-            pupil.setPosition(ex + fx * 0.5f * k, ey + fy * 0.4f * k);
-            pupil.setFillColor(outline);
-            target.draw(pupil);
-
-            sf::CircleShape glint(0.65f * k);
-            glint.setOrigin(0.65f * k, 0.65f * k);
+            sf::CircleShape glint(0.8f * k);
+            glint.setOrigin(0.8f * k, 0.8f * k);
             glint.setPosition(ex - 0.6f * k, ey - 0.7f * k);
             glint.setFillColor(sf::Color::White);
             target.draw(glint);
 
-            sf::RectangleShape brow({4.2f * k, 1.2f * k});
-            brow.setOrigin(2.1f * k, 0.6f * k);
-            brow.setPosition(ex, ey - 3.6f * k);
-            brow.setFillColor(hairColor);
+            sf::RectangleShape brow({4.8f * k, 1.7f * k});
+            brow.setOrigin(2.4f * k, 0.85f * k);
+            brow.setPosition(ex, ey - 3.2f * k);
+            brow.setFillColor(whiteFur);
+            brow.setOutlineThickness(0.6f * k);
+            brow.setOutlineColor(outline);
             target.draw(brow);
         }
-    }
 
-    // Accesorio distintivo en la cabeza
-    if (id_ == 0) {
-        // Gorra universitaria guinda y dorada para Alumno 1
-        sf::RectangleShape cap({22.f * k, 6.f * k});
-        cap.setOrigin(11.f * k, 3.f * k);
-        cap.setPosition(c.x, c.y - 19.5f * k);
-        cap.setFillColor(cfg::kGuinda);
-        cap.setOutlineThickness(1.3f * k);
-        cap.setOutlineColor(outline);
-        target.draw(cap);
+        // Barba blanca a los lados y abajo
+        sf::RectangleShape sideBeard({3.2f * k, 11.f * k});
+        sideBeard.setOrigin(1.6f * k, 5.5f * k);
+        sideBeard.setFillColor(whiteFur);
+        sideBeard.setOutlineThickness(0.8f * k);
+        sideBeard.setOutlineColor(outline);
+        sideBeard.setPosition(headCenter.x - 9.f * k, headCenter.y + 4.f * k);
+        target.draw(sideBeard);
+        sideBeard.setPosition(headCenter.x + 9.f * k, headCenter.y + 4.f * k);
+        target.draw(sideBeard);
 
-        sf::RectangleShape visor({16.f * k, 3.2f * k});
-        visor.setOrigin(8.f * k, 1.6f * k);
-        visor.setPosition(c.x + fx * 5.f * k, c.y - 16.f * k + fy * 1.8f * k);
-        visor.setFillColor(cfg::kDorado);
-        visor.setOutlineThickness(1.1f * k);
-        visor.setOutlineColor(outline);
-        target.draw(visor);
-    } else {
-        // Visor tecnológico cian-dorado para Alumno 2 / IA UNSA
-        if (facing_ != Direction::Up) {
-            sf::RectangleShape visor({19.f * k, 4.8f * k});
-            visor.setOrigin(9.5f * k, 2.4f * k);
-            visor.setPosition(c.x + fx * 2.2f * k, c.y - 9.4f * k + fy * 1.2f * k);
-            visor.setFillColor(sf::Color(50, 215, 250, 155));
-            visor.setOutlineThickness(1.3f * k);
-            visor.setOutlineColor(cfg::kDorado);
-            target.draw(visor);
-        } else {
-            sf::RectangleShape band({22.f * k, 3.2f * k});
-            band.setOrigin(11.f * k, 1.6f * k);
-            band.setPosition(c.x, c.y - 12.f * k);
-            band.setFillColor(cfg::kDorado);
-            target.draw(band);
+        const float jawDrop = (moving && static_cast<int>(animTime_ * 9.f) % 2 == 0) ? 2.f * k : 0.f;
+
+        sf::RectangleShape chinBeard({12.f * k, 4.2f * k});
+        chinBeard.setOrigin(6.f * k, 2.1f * k);
+        chinBeard.setPosition(headCenter.x + lookX * 0.5f, headCenter.y + 10.2f * k + jawDrop);
+        chinBeard.setFillColor(whiteFur);
+        chinBeard.setOutlineThickness(0.9f * k);
+        chinBeard.setOutlineColor(outline);
+        target.draw(chinBeard);
+
+        // Boca oscura + mandíbula cuadrada 14x5 k que se abre al caminar
+        sf::RectangleShape mouthGap({13.f * k, (2.2f * k) + jawDrop});
+        mouthGap.setOrigin(6.5f * k, 1.f * k);
+        mouthGap.setPosition(headCenter.x + lookX * 0.5f, headCenter.y + 3.5f * k);
+        mouthGap.setFillColor(sf::Color(35, 20, 22));
+        target.draw(mouthGap);
+
+        sf::RectangleShape jaw({14.f * k, 5.f * k});
+        jaw.setOrigin(7.f * k, 2.5f * k);
+        jaw.setPosition(headCenter.x + lookX * 0.5f, headCenter.y + 6.8f * k + jawDrop);
+        jaw.setFillColor(woodSkin);
+        jaw.setOutlineThickness(1.1f * k);
+        jaw.setOutlineColor(outline);
+        target.draw(jaw);
+
+        // Bigote blanco grande (dos elipses)
+        for (float sx : {-1.f, 1.f}) {
+            sf::CircleShape stache(3.6f * k);
+            stache.setOrigin(3.6f * k, 3.6f * k);
+            stache.setScale(1.45f, 0.65f);
+            stache.setRotation(sx * 14.f);
+            stache.setPosition(headCenter.x + lookX * 0.7f + sx * 4.2f * k, headCenter.y + 1.5f * k + lookY);
+            stache.setFillColor(whiteFur);
+            stache.setOutlineThickness(0.9f * k);
+            stache.setOutlineColor(outline);
+            target.draw(stache);
         }
+    } else {
+        // Nuca con pelo blanco cuando mira hacia arriba
+        sf::RectangleShape backHair({19.f * k, 12.f * k});
+        backHair.setOrigin(9.5f * k, 6.f * k);
+        backHair.setPosition(headCenter.x, headCenter.y + 2.f * k);
+        backHair.setFillColor(whiteFur);
+        backHair.setOutlineThickness(1.f * k);
+        backHair.setOutlineColor(outline);
+        target.draw(backHair);
     }
+
+    // 9. Chacó alto: cilindro negro 20x18 k, banda dorada, insignia circular dorada y pluma
+    const sf::Vector2f shakoCenter(headCenter.x, headCenter.y - 16.5f * k);
+    sf::RectangleShape shako({20.f * k, 18.f * k});
+    shako.setOrigin(10.f * k, 9.f * k);
+    shako.setPosition(shakoCenter);
+    shako.setFillColor(sf::Color(22, 22, 28));
+    shako.setOutlineThickness(1.4f * k);
+    shako.setOutlineColor(outline);
+    target.draw(shako);
+
+    sf::RectangleShape goldBand({20.f * k, 3.4f * k});
+    goldBand.setOrigin(10.f * k, 1.7f * k);
+    goldBand.setPosition(shakoCenter.x, shakoCenter.y + 6.8f * k);
+    goldBand.setFillColor(cfg::kDorado);
+    goldBand.setOutlineThickness(0.9f * k);
+    goldBand.setOutlineColor(outline);
+    target.draw(goldBand);
+
+    if (facing_ != Direction::Up) {
+        sf::CircleShape badge(3.2f * k);
+        badge.setOrigin(3.2f * k, 3.2f * k);
+        badge.setPosition(shakoCenter.x + fx * 2.f * k, shakoCenter.y - 0.5f * k);
+        badge.setFillColor(cfg::kDorado);
+        badge.setOutlineThickness(0.9f * k);
+        badge.setOutlineColor(outline);
+        target.draw(badge);
+    }
+
+    sf::CircleShape plume(4.2f * k);
+    plume.setOrigin(4.2f * k, 4.2f * k);
+    plume.setScale(0.9f, 1.25f);
+    plume.setPosition(shakoCenter.x, shakoCenter.y - 11.5f * k);
+    plume.setFillColor(plumeColor);
+    plume.setOutlineThickness(1.f * k);
+    plume.setOutlineColor(outline);
+    target.draw(plume);
 
     // Escudo UNSA pulsante con destellos orbitales
     if (shieldTime_ > 0.f && (shieldTime_ > 1.f || static_cast<int>(animTime_ * 10.f) % 2 == 0)) {
         const float pulse = 160.f + 80.f * std::sin(animTime_ * 10.f);
-        const float sr = 25.f * k;
+        const float sr = 27.f * k;
         sf::CircleShape ring(sr);
         ring.setOrigin(sr, sr);
         ring.setPosition(c);

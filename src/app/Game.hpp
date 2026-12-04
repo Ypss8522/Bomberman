@@ -3,6 +3,7 @@
 #include <utility>
 #include <SFML/Graphics.hpp>
 #include "core/Config.hpp"
+#include "core/MusicPlayer.hpp"
 #include "core/ResourceManager.hpp"
 #include "states/State.hpp"
 
@@ -15,6 +16,7 @@ public:
     void quit() { window_.close(); }
 
     const ResourceManager& resources() const { return resources_; }
+    MusicPlayer& music() { return music_; }
     sf::Vector2i mousePos() const;
 
     // Pide cambiar de estado (se aplica al final del frame, para no destruir el estado que está ejecutándose).
@@ -29,6 +31,7 @@ private:
 
     sf::RenderWindow window_;
     ResourceManager resources_;
+    MusicPlayer music_;
     std::unique_ptr<State> current_;
     std::unique_ptr<State> pending_;
     bool fullscreen_{true};

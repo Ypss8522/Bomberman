@@ -50,6 +50,28 @@ public:
         return h;
     }
 
+    static InputHandler ijkl() {
+        InputHandler h;
+        h.bindHeld(sf::Keyboard::I, std::make_unique<MoveCommand>(Direction::Up));
+        h.bindHeld(sf::Keyboard::K, std::make_unique<MoveCommand>(Direction::Down));
+        h.bindHeld(sf::Keyboard::J, std::make_unique<MoveCommand>(Direction::Left));
+        h.bindHeld(sf::Keyboard::L, std::make_unique<MoveCommand>(Direction::Right));
+        h.bindPressed(sf::Keyboard::U, std::make_unique<PlaceBombCommand>());
+        h.bindPressed(sf::Keyboard::O, std::make_unique<DetonateBombsCommand>());
+        return h;
+    }
+
+    static InputHandler numpad() {
+        InputHandler h;
+        h.bindHeld(sf::Keyboard::Numpad8, std::make_unique<MoveCommand>(Direction::Up));
+        h.bindHeld(sf::Keyboard::Numpad5, std::make_unique<MoveCommand>(Direction::Down));
+        h.bindHeld(sf::Keyboard::Numpad4, std::make_unique<MoveCommand>(Direction::Left));
+        h.bindHeld(sf::Keyboard::Numpad6, std::make_unique<MoveCommand>(Direction::Right));
+        h.bindPressed(sf::Keyboard::Numpad0, std::make_unique<PlaceBombCommand>());
+        h.bindPressed(sf::Keyboard::Numpad1, std::make_unique<DetonateBombsCommand>());
+        return h;
+    }
+
 private:
     std::map<Key, std::unique_ptr<Command>> held_;
     std::map<Key, std::unique_ptr<Command>> pressed_;

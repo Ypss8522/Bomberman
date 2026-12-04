@@ -2,22 +2,21 @@
 #include <cmath>
 #include "app/Game.hpp"
 #include "core/Config.hpp"
-#include "states/PlayState.hpp"
+#include "states/MatchSetupState.hpp"
 #include "ui/Ui.hpp"
 
 namespace bm {
 
 namespace {
 
-constexpr int kMainButtonCount = 5;
+constexpr int kMainButtonCount = 4;
 
 const char* mainButtonLabel(int idx) {
     switch (idx) {
-        case 0: return "Jugar vs IA (1 Jugador)";
-        case 1: return "Jugar 2 Jugadores (Local)";
-        case 2: return "Almanaque de Cartas y Poderes";
-        case 3: return "Controles y Reglas";
-        case 4: return "Salir";
+        case 0: return "Jugar";
+        case 1: return "Almanaque de Cartas y Poderes";
+        case 2: return "Controles y Reglas";
+        case 3: return "Salir";
         default: return "";
     }
 }
@@ -26,38 +25,37 @@ const char* mainButtonLabel(int idx) {
 
 MenuState::MenuState(Game& game)
     : State(game),
-      student1_(0, "Alumno 1", Point{1, 1}, cfg::kAlumno1),
-      student2_(1, "IA UNSA", Point{13, 11}, cfg::kAlumno2) {}
+      student1_(0, "Cascanueces 1", Point{1, 1}, cfg::kAlumno1),
+      student2_(1, "Cascanueces 2", Point{13, 11}, cfg::kAlumno2) {
+    game_.music().playMenu();
+}
 
 sf::FloatRect MenuState::mainButtonRect(int idx) {
     const float bw = 370.f;
-    const float bh = 48.f;
-    const float gap = 12.f;
+    const float bh = 52.f;
+    const float gap = 14.f;
     const float x = (static_cast<float>(cfg::kWindowW) - bw) * 0.5f;
-    const float y = 445.f + static_cast<float>(idx) * (bh + gap);
+    const float y = 462.f + static_cast<float>(idx) * (bh + gap);
     return {x, y, bw, bh};
 }
 
 sf::FloatRect MenuState::backButtonRect() {
-    return {(static_cast<float>(cfg::kWindowW) - 260.f) * 0.5f, 700.f, 260.f, 48.f};
+    return {(static_cast<float>(cfg::kWindowW) - 260.f) * 0.5f, 730.f, 260.f, 48.f};
 }
 
 void MenuState::activateMainOption(int idx) {
     switch (idx) {
         case 0:
-            game_.changeState<PlayState>(true);
+            game_.changeState<MatchSetupState>();
             break;
         case 1:
-            game_.changeState<PlayState>(false);
-            break;
-        case 2:
-            almanac_.open(AlmanacView::Mode::Catalog, false);
+            almanac_.open(AlmanacView::Mode::Catalog, 0);
             view_ = View::Catalog;
             break;
-        case 3:
+        case 2:
             view_ = View::Controls;
             break;
-        case 4:
+        case 3:
             game_.quit();
             break;
         default:
@@ -175,20 +173,19 @@ void MenuState::drawMainView(sf::RenderTarget& t) const {
 
     ui::drawLogo(t, game_.resources(), {cx, 128.f}, 136.f);
     ui::drawText(t, font, "BOMBERMAN UNSA", 52, {cx, 212.f}, cfg::kDorado, ui::Align::Center, true);
-    ui::drawText(t, font, "Edicion IA + Cartas en Libros  |  Tecnologia de Objetos", 18, {cx, 274.f}, cfg::kBlanco,
-                 ui::Align::Center);
+    ui::drawText(t, font, "Edicion Cascanueces", 20, {cx, 274.f}, cfg::kBlanco, ui::Align::Center, true);
 
     const float bob = std::sin(time_ * 4.f) * 5.f;
-    student1_.drawAt(t, {cx - 245.f, 366.f + bob}, 2.4f);
-    student2_.drawAt(t, {cx + 245.f, 366.f - bob}, 2.4f);
-    drawCardArtwork(t, CardId::ClockBomb, {cx - 122.f, 364.f}, 0.85f, time_);
-    drawCardArtwork(t, CardId::HomingBomb, {cx + 122.f, 364.f}, 0.85f, time_);
-    ui::drawCoinIcon(t, font, {cx, 366.f}, 16.f, time_, 2);
+    student1_.drawAt(t, {cx - 245.f, 374.f + bob}, 2.4f);
+    student2_.drawAt(t, {cx + 245.f, 374.f - bob}, 2.4f);
+    drawCardArtwork(t, CardId::ClockBomb, {cx - 122.f, 372.f}, 0.85f, time_);
+    drawCardArtwork(t, CardId::HomingBomb, {cx + 122.f, 372.f}, 0.85f, time_);
+    ui::drawCoinIcon(t, font, {cx, 374.f}, 16.f, time_, 2);
 
     for (int i = 0; i < kMainButtonCount; ++i) {
         const sf::FloatRect r = mainButtonRect(i);
-        const sf::Color accent = (i == 4) ? sf::Color(235, 110, 115) : cfg::kDorado;
-        ui::drawButton(t, font, r, mainButtonLabel(i), 18, selectedBtn_ == i, r.contains(mp), accent);
+        const sf::Color accent = (i == 3) ? sf::Color(235, 110, 115) : cfg::kDorado;
+        ui::drawButton(t, font, r, mainButtonLabel(i), 19, selectedBtn_ == i, r.contains(mp), accent);
     }
 
     ui::drawText(t, font, "W/S o Flechas + ENTER, o clic con el mouse   |   F11: Pantalla completa / Ventana", 14,
@@ -201,55 +198,58 @@ void MenuState::drawControlsView(sf::RenderTarget& t) const {
     const sf::Vector2i mpRaw = game_.mousePos();
     const sf::Vector2f mp(static_cast<float>(mpRaw.x), static_cast<float>(mpRaw.y));
 
-    ui::drawText(t, font, "CONTROLES Y REGLAS DEL JUEGO", 32, {cx, 52.f}, cfg::kDorado, ui::Align::Center, true);
+    ui::drawText(t, font, "CONTROLES Y REGLAS DEL JUEGO", 32, {cx, 40.f}, cfg::kDorado, ui::Align::Center, true);
 
-    for (int p = 0; p < 2; ++p) {
-        const float px = p == 0 ? (cx - 405.f) : (cx + 15.f);
-        const sf::Color pCol = p == 0 ? cfg::kAlumno1 : cfg::kAlumno2;
-        sf::RectangleShape box({390.f, 250.f});
-        box.setPosition(px, 125.f);
+    struct Scheme {
+        const char* title;
+        sf::Color color;
+        const char* move;
+        const char* bomb;
+        const char* detonate;
+    };
+    const Scheme schemes[4] = {
+        {"JUGADOR 1 (Rojo)", cfg::kAlumno1, "Mover: W A S D", "Bomba: ESPACIO", "Reloj: E / Shift Izq"},
+        {"JUGADOR 2 (Blanco / IA)", cfg::kAlumno2, "Mover: Flechas", "Bomba: ENTER", "Reloj: Shift Der / M"},
+        {"JUGADOR 3 (Verde / IA)", cfg::kAlumno3, "Mover: I J K L", "Bomba: U", "Reloj: O"},
+        {"JUGADOR 4 (Azul / IA)", cfg::kAlumno4, "Mover: Num 8 4 5 6", "Bomba: Num 0", "Reloj: Num 1"},
+    };
+
+    for (int i = 0; i < 4; ++i) {
+        const float px = (i % 2 == 0) ? (cx - 405.f) : (cx + 15.f);
+        const float py = (i < 2) ? 100.f : 260.f;
+        sf::RectangleShape box({390.f, 150.f});
+        box.setPosition(px, py);
         box.setFillColor(sf::Color(36, 19, 30, 240));
         box.setOutlineThickness(2.f);
-        box.setOutlineColor(pCol);
+        box.setOutlineColor(schemes[i].color);
         t.draw(box);
 
-        ui::drawText(t, font, p == 0 ? "ALUMNO 1 (Rojo)" : "ALUMNO 2 / IA UNSA", 21, {px + 195.f, 140.f}, pCol,
-                     ui::Align::Center, true);
-        if (p == 0) {
-            student1_.drawAt(t, {px + 64.f, 240.f}, 1.55f);
-            ui::drawText(t, font, "Mover:  W A S D", 17, {px + 125.f, 192.f}, cfg::kBlanco);
-            ui::drawText(t, font, "Bomba:  ESPACIO", 17, {px + 125.f, 224.f}, cfg::kBlanco);
-            ui::drawText(t, font, "Detonar Reloj:  E / Shift Izq", 16, {px + 125.f, 256.f}, cfg::kDorado);
-            ui::drawText(t, font, "Tienda: [T] durante partida", 15, {px + 125.f, 292.f}, sf::Color(195, 225, 255));
-        } else {
-            student2_.drawAt(t, {px + 64.f, 240.f}, 1.55f);
-            ui::drawText(t, font, "En modo 1P: la IA te caza", 16, {px + 125.f, 190.f}, cfg::kDorado, ui::Align::Left,
-                         true);
-            ui::drawText(t, font, "En 2P Local: Flechas", 16, {px + 125.f, 224.f}, cfg::kBlanco);
-            ui::drawText(t, font, "Bomba:  ENTER", 16, {px + 125.f, 254.f}, cfg::kBlanco);
-            ui::drawText(t, font, "Detonar Reloj:  Shift Der / M", 15, {px + 125.f, 286.f}, cfg::kDorado);
-        }
+        ui::drawText(t, font, schemes[i].title, 18, {px + 195.f, py + 12.f}, schemes[i].color, ui::Align::Center,
+                     true);
+        ui::drawText(t, font, schemes[i].move, 15, {px + 28.f, py + 48.f}, cfg::kBlanco);
+        ui::drawText(t, font, schemes[i].bomb, 15, {px + 28.f, py + 78.f}, cfg::kBlanco);
+        ui::drawText(t, font, schemes[i].detonate, 15, {px + 28.f, py + 108.f}, cfg::kDorado);
     }
 
-    sf::RectangleShape rulesBox({810.f, 250.f});
-    rulesBox.setPosition(cx - 405.f, 400.f);
+    sf::RectangleShape rulesBox({810.f, 276.f});
+    rulesBox.setPosition(cx - 405.f, 430.f);
     rulesBox.setFillColor(sf::Color(30, 16, 26, 240));
     rulesBox.setOutlineThickness(2.f);
     rulesBox.setOutlineColor(cfg::kDorado);
     t.draw(rulesBox);
 
-    ui::drawText(t, font, "ECONOMIA, TIENDA Y MECANICAS", 20, {cx, 418.f}, cfg::kDorado, ui::Align::Center, true);
+    ui::drawText(t, font, "ESCENARIOS, RONDAS Y TIENDA", 20, {cx, 444.f}, cfg::kDorado, ui::Align::Center, true);
     const std::string lines[] = {
-        "- Cada ronda comienza tras el conteo 3, 2, 1; rompe libros para ganar monedas y poderes (Patada = empujar bombas).",
-        "- Pulsa [T] para abrir el Almanaque-Tienda; no aparece entre rondas.",
-        "- Al terminar cada ronda: ganador +3 monedas, rival +2 monedas (gana el mejor de 5).",
-        "- La IA UNSA persigue al Jugador 1, abre camino con bombas y esquiva explosiones.",
+        "- Configura en Jugar: rival (IA o Humanos), 2-4 jugadores, 5 escenarios y 1/3/5/7/9 rondas.",
+        "- Gana la partida quien acumule mas rondas ganadas (con desempate si igualan arriba).",
+        "- Cada escenario tiene su mecanica: Aula Clasica, Ojos que Vigilan, Lluvia de Regalos, Lago Congelado y Medianoche.",
+        "- Rompe libros para ganar monedas y poderes (Patada = empujar bombas). Pulsa [T] para abrir la tienda.",
         "- F11 = pantalla completa / ventana  |  P = pausa  |  ESC = volver al menu.",
     };
-    float ly = 460.f;
+    float ly = 484.f;
     for (const std::string& l : lines) {
-        ui::drawText(t, font, l, 15, {cx - 385.f, ly}, cfg::kBlanco, ui::Align::Left);
-        ly += 35.f;
+        ui::drawText(t, font, l, 14, {cx - 385.f, ly}, cfg::kBlanco, ui::Align::Left);
+        ly += 40.f;
     }
 
     const sf::FloatRect backR = backButtonRect();

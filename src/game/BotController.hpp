@@ -5,11 +5,11 @@ namespace bm {
 
 class World;
 
-// Controlador de IA para el Jugador 2: caza al Jugador 1, evita explosiones y abre camino con bombas.
+// Controlador de IA: caza al rival más cercano (priorizando al jugador humano), evita explosiones y abre camino.
 class BotController {
 public:
     void reset() { bombCooldown_ = 0.f; }
-    void update(float dt, Player& ai, World& world);
+    void update(float dt, Player& ai, World& world, bool frozen = false);
 
 private:
     float bombCooldown_{0.f};

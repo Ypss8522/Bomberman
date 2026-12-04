@@ -165,19 +165,8 @@ void MatchSetupState::draw(sf::RenderTarget& t) {
     const sf::Vector2i mpRaw = game_.mousePos();
     const sf::Vector2f mp(static_cast<float>(mpRaw.x), static_cast<float>(mpRaw.y));
 
-    // Fondo cuadriculado sutil
-    const float step = 52.f;
-    const float offset = std::fmod(time_ * 10.f, step);
-    sf::RectangleShape cell({step - 2.f, step - 2.f});
-    for (float y = -step + offset; y < static_cast<float>(cfg::kWindowH); y += step) {
-        for (float x = 0.f; x < w; x += step) {
-            const int ix = static_cast<int>(x / step);
-            const int iy = static_cast<int>((y - offset) / step);
-            cell.setPosition(x + 1.f, y + 1.f);
-            cell.setFillColor(((ix + iy) % 2 == 0) ? sf::Color(28, 16, 24) : sf::Color(23, 13, 20));
-            t.draw(cell);
-        }
-    }
+    // Fondo cuadriculado sutil sin parpadeos
+    ui::drawCheckerBackground(t, time_, 10.f, sf::Color(28, 16, 24), sf::Color(23, 13, 20));
 
     ui::drawText(t, font, "CONFIGURAR PARTIDA", 38, {cx, 44.f}, cfg::kDorado, ui::Align::Center, true);
     ui::drawText(t, font, "Elige tu rival, jugadores, escenario y cantidad de rondas", 15, {cx, 92.f}, cfg::kBlanco,

@@ -21,7 +21,7 @@ Todos los personajes son **cascanueces** con el uniforme del color de su equipo,
 4. **Lago Congelado:** suelo de hielo donde los cascanueces se deslizan una casilla extra al frenar.
 5. **Medianoche:** a los 35 s los muros comienzan a cerrarse en espiral aplastando todo a su paso.
 
-**Música:** `musica/musica menu.mp3` suena en bucle en los menús y `musica/escenario 1.mp3` en el escenario 1 (los escenarios 2–5 usan `musica/escenario N.mp3` si existe, o `escenario 1.mp3` por defecto).
+**Música:** `musica/musica menu.mp3` suena en bucle en los menús y cada escenario reproduce su propia pista (`musica/escenario 1.mp3`, `escenario 2.mp3`, `escenario 3.mp3`, `Escenario 4.mp3`, `escenario 5.mp3`) en bucle continuo durante todas las rondas hasta que termina la partida (con respaldo automático a `escenario 1.mp3` si falta alguna pista).
 
 **Empujar bombas (Patada):** no se tiene al inicio; al recoger el poder **Patada** de los libros destruidos puedes empujar bombas caminando hacia ellas para que salgan deslizándose.
 

@@ -88,6 +88,7 @@ void Game::run() {
         }
 
         current_->update(dt);
+        music_.update();
 
         window_.clear(sf::Color(10, 6, 10));
         current_->draw(window_);

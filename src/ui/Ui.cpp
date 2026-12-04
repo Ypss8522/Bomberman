@@ -131,6 +131,48 @@ void drawButton(sf::RenderTarget& target, const sf::Font* font, sf::FloatRect re
     drawText(target, font, label, fontSize, textPos, active ? accent : cfg::kBlanco, Align::Center, active);
 }
 
+void drawCheckerBackground(sf::RenderTarget& target, float time, float speed, sf::Color evenCol, sf::Color oddCol) {
+    const float w = static_cast<float>(cfg::kWindowW);
+    const float h = static_cast<float>(cfg::kWindowH);
+    constexpr float kStep = 52.f;
+
+    // Capa base continua en oddCol: evita cualquier grieta subpíxel entre casillas al escalar a pantalla completa.
+    sf::RectangleShape backdrop({w, h});
+    backdrop.setPosition(0.f, 0.f);
+    backdrop.setFillColor(oddCol);
+    target.draw(backdrop);
+
+    // El periodo debe ser 2 * kStep para conservar exactamente la paridad blanco/negro al reiniciar el ciclo.
+    const float period = kStep * 2.f;
+    float offset = std::fmod(time * speed, period);
+    if (offset < 0.f) offset += period;
+
+    const int cols = static_cast<int>(std::ceil(w / kStep));
+    const int rows = static_cast<int>(std::ceil(h / kStep));
+
+    sf::RectangleShape cell;
+    cell.setFillColor(evenCol);
+
+    for (int row = -2; row <= rows; ++row) {
+        const float rawY0 = static_cast<float>(row) * kStep + offset;
+        const float rawY1 = rawY0 + kStep;
+        const float y0 = std::max(0.f, rawY0);
+        const float y1 = std::min(h, rawY1);
+        if (y1 <= y0) continue;
+
+        for (int col = 0; col < cols; ++col) {
+            if (((col + row) & 1) != 0) continue;
+            const float x0 = static_cast<float>(col) * kStep;
+            const float x1 = std::min(w, x0 + kStep);
+            if (x1 <= x0) continue;
+
+            cell.setPosition(x0, y0);
+            cell.setSize({x1 - x0, y1 - y0});
+            target.draw(cell);
+        }
+    }
+}
+
 void drawLogo(sf::RenderTarget& target, const ResourceManager& res, sf::Vector2f center, float height) {
     if (const sf::Texture* tex = res.logo()) {
         sf::Sprite sprite(*tex);

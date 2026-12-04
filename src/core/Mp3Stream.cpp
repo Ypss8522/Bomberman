@@ -66,6 +66,13 @@ void Mp3Stream::onSeek(sf::Time timeOffset) {
     if (!initialized_) return;
     const double target = std::max(0.0, static_cast<double>(timeOffset.asSeconds()));
     const auto frame = static_cast<drmp3_uint64>(target * static_cast<double>(mp3_.sampleRate));
+    if (frame == 0) {
+        if (!drmp3_seek_to_pcm_frame(&mp3_, 0)) {
+            drmp3_uninit(&mp3_);
+            initialized_ = (drmp3_init_memory(&mp3_, data_.data(), data_.size(), nullptr) != 0);
+        }
+        return;
+    }
     drmp3_seek_to_pcm_frame(&mp3_, frame);
 }
 

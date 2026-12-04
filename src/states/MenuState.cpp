@@ -123,18 +123,7 @@ void MenuState::drawBackground(sf::RenderTarget& t) const {
     const float w = static_cast<float>(cfg::kWindowW);
     const float h = static_cast<float>(cfg::kWindowH);
 
-    const float step = 52.f;
-    const float offset = std::fmod(time_ * 14.f, step);
-    sf::RectangleShape cell({step - 2.f, step - 2.f});
-    for (float y = -step + offset; y < h; y += step) {
-        for (float x = 0.f; x < w; x += step) {
-            const int ix = static_cast<int>(x / step);
-            const int iy = static_cast<int>((y - offset) / step);
-            cell.setPosition(x + 1.f, y + 1.f);
-            cell.setFillColor(((ix + iy) % 2 == 0) ? sf::Color(30, 17, 26) : sf::Color(25, 14, 22));
-            t.draw(cell);
-        }
-    }
+    ui::drawCheckerBackground(t, time_, 14.f, sf::Color(30, 17, 26), sf::Color(25, 14, 22));
 
     sf::RectangleShape topBand({w, 12.f});
     topBand.setFillColor(cfg::kGuinda);

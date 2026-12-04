@@ -50,6 +50,8 @@ void MatchOverState::handleEvent(const sf::Event& e) {
 }
 
 void MatchOverState::draw(sf::RenderTarget& t) {
+    ui::drawCheckerBackground(t, time_, 10.f, sf::Color(30, 17, 26), sf::Color(24, 13, 21));
+
     const sf::Font* font = game_.resources().font();
     const float w = static_cast<float>(cfg::kWindowW);
     const float cx = w * 0.5f;

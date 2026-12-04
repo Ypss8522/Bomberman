@@ -62,7 +62,7 @@ void MusicPlayer::playMenu() {
     if (path.empty()) {
         path = (std::filesystem::u8path(musicDir_) / std::filesystem::u8path("musica menu.mp3")).u8string();
     }
-    playResolvedPath(path);
+    playResolvedPath(path, cfg::kMusicVolume);
 }
 
 void MusicPlayer::playStage(int stageNumber) {
@@ -73,7 +73,7 @@ void MusicPlayer::playStage(int stageNumber) {
     if (path.empty()) {
         path = (std::filesystem::u8path(musicDir_) / std::filesystem::u8path("escenario 1.mp3")).u8string();
     }
-    playResolvedPath(path);
+    playResolvedPath(path, cfg::kStageMusicVolume);
 }
 
 void MusicPlayer::update() {
@@ -93,11 +93,13 @@ void MusicPlayer::stop() {
 
 void MusicPlayer::setMuted(bool muted) {
     muted_ = muted;
-    if (stream_) stream_->setVolume(muted_ ? 0.f : cfg::kMusicVolume);
+    if (stream_) stream_->setVolume(muted_ ? 0.f : targetVolume_);
 }
 
-void MusicPlayer::playResolvedPath(const std::string& fullPath) {
+void MusicPlayer::playResolvedPath(const std::string& fullPath, float volume) {
+    targetVolume_ = volume;
     if (currentPath_ == fullPath && stream_ && stream_->getStatus() == sf::SoundSource::Playing) {
+        stream_->setVolume(muted_ ? 0.f : targetVolume_);
         return;
     }
 
@@ -110,7 +112,7 @@ void MusicPlayer::playResolvedPath(const std::string& fullPath) {
     }
 
     next->setLoop(true);
-    next->setVolume(muted_ ? 0.f : cfg::kMusicVolume);
+    next->setVolume(muted_ ? 0.f : targetVolume_);
     next->play();
     stream_ = std::move(next);
     currentPath_ = fullPath;

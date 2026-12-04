@@ -28,8 +28,9 @@ inline constexpr double kPowerUpChance = 0.32;  // probabilidad de que un bloque
 inline constexpr float kShieldTime = 6.0f;
 inline constexpr int kWinsNeeded = 3;           // mejor de 5
 inline constexpr float kRoundEndDelay = 2.5f;
-inline constexpr float kMusicVolume = 24.f;
-inline constexpr float kSfxVolume = 100.f;
+inline constexpr float kMusicVolume = 48.f;       // música en menús
+inline constexpr float kStageMusicVolume = 68.f;  // música más presente en escenarios
+inline constexpr float kSfxVolume = 38.f;         // efectos más suaves (~ -8.5 dB respecto a 100)
 inline constexpr int kMaxPlayers = 4;
 
 // ---- Economía y tienda ----
